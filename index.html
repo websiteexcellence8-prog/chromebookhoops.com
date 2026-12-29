@@ -36,7 +36,22 @@ const LANDINGS = [                      // choices in the top-right menu
   { id: 'windmill', name: 'Windmill' },
   { id: 'none', name: 'None' },
 ];
-const PLAYER_NAME = 'Glorals', START_COINS = 9000000;
+const START_COINS = 30000;
+// Who's playing on this device. Saves from before names existed are set aside, so nobody starts with the old free millions
+const keep = (key, value) => { try { value === undefined ? localStorage.removeItem(key) : localStorage.setItem(key, JSON.stringify(value)); } catch {} };
+const kept = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
+const profile = { name: '', gifts: [] };
+{
+  const saved = kept('hoops-profile');
+  if (saved && typeof saved.name === 'string') Object.assign(profile, { name: saved.name.slice(0, 14), gifts: Array.isArray(saved.gifts) ? saved.gifts : [] });
+  else {
+    const old = {}; for (const k of ['hoops-wallet', 'hoops-rep', 'hoops-builds']) { const v = kept(k); if (v) old[k] = v; }
+    if (Object.keys(old).length) { keep('hoops-old', old); for (const k in old) keep(k); }
+    keep('hoops-profile', profile);
+  }
+}
+const isOwner = () => !!kept('hoops-owner');
+let welcome = !profile.name;            // first time here: name, then face
 const INK = '#000000';                  // blackout tattoos
 const SIDE_YAW = 62 * Math.PI / 180;     // how far the body turns away from the camera
 const HOOP_X = (RIM.left + RIM.right) / 2;
@@ -126,7 +141,7 @@ const GROUPS = {
 const RATINGS = Object.assign({}, ...Object.values(GROUPS).map(g => g.keys)), RATING_KEYS = Object.keys(RATINGS);
 const POINTS = 1300;                    // total to spend across all the ratings
 // The plain player you get until you make a build, and what a new build starts from
-const STOCK = { pos: 'PG', height: 75, weight: 190, wing: 79, ...Object.fromEntries(RATING_KEYS.map(k => [k, 55])), speed: 75, vertical: 75, three: 80, mid: 80, dunk: 70, handles: 75, skill: '', frame: '', body: '', takeover: '', top: null };
+const STOCK = { pos: 'PG', height: 75, weight: 190, wing: 79, ...Object.fromEntries(RATING_KEYS.map(k => [k, 25])), skill: '', frame: '', body: '', takeover: '', top: null };
 const NEW_BUILD = { ...STOCK, ...Object.fromEntries(RATING_KEYS.map(k => [k, 50])), skill: 'Shot Creator', frame: 'Athlete', body: 'Defined', takeover: '' };
 const build = { ...STOCK };
 // Pie charts: a bigger slice lets those ratings go higher
@@ -246,6 +261,31 @@ try {
 } catch {}
 const strength = () => build.strength;
 
+// ---------- Badges: your ratings unlock them, Bronze to Legend ----------
+const TIERS = ['', 'Bronze', 'Silver', 'Gold', 'Hall of Fame', 'Legend'], TIER_COLORS = ['#ffffff66', '#d08a4e', '#c9d2e0', '#ffd24a', '#b06bff', '#ff4d5e'];
+// any: the ratings that count (the best one is used), at: what each tier takes. The first three use 2K26's numbers
+const BADGES = {
+  'Limitless Range': { any: ['three'], at: [83, 89, 93, 96, 99], about: 'Bigger green window on deep threes' },
+  'Set Shot Specialist': { any: ['mid', 'three'], at: [65, 78, 89, 93, 98], about: 'Bigger green window when you shoot standing still' },
+  'Shifty Shooter': { any: ['mid', 'three'], at: [76, 87, 91, 96, 99], tallest: 83, about: 'Bigger green window right after a dribble move' },
+  'Layup Mixmaster': { any: ['layup'], at: [70, 80, 88, 94, 99], about: 'Euro steps and reverse layups drop more' },
+  'Float Game': { any: ['close', 'layup'], at: [70, 80, 88, 94, 99], about: 'Floaters drop more' },
+  'Rise Up': { any: ['dunk'], at: [72, 82, 89, 94, 99], about: 'Dunk from further out off a jump' },
+  'Handles for Days': { any: ['handles'], at: [70, 80, 88, 94, 99], about: 'Chained dribble moves carry you further' },
+  'Lightning Launch': { any: ['speed', 'handles'], at: [74, 83, 90, 95, 99], about: 'Burst of speed right out of a dribble move' },
+  'Rebound Chaser': { any: ['rebound'], at: [65, 76, 86, 93, 99], about: 'Grab loose balls from further away' },
+};
+const badge = name => { const b = BADGES[name], best = Math.max(...b.any.map(k => build[k])); return b.tallest && build.height > b.tallest ? 0 : b.at.filter(v => best >= v).length; };
+const badgeCount = () => Object.keys(BADGES).filter(badge).length;
+function badgeNote(name) {
+  const b = BADGES[name], t = badge(name);
+  if (b.tallest && build.height > b.tallest) return `${b.about}. Only for ${feet(b.tallest)} and under`;
+  return `${b.about}. ${t < 5 ? `${TIERS[t + 1]} at ${b.at[t]} ${b.any.map(k => RATINGS[k]).join(' or ')}` : 'Maxed'}`;
+}
+const badgePop = { name: '', tier: 0, life: 0 };
+function popBadge(name) { const tier = badge(name); if (tier && !quiet) Object.assign(badgePop, { name, tier, life: 1.8 }); }
+const shotBadge = () => player.sinceMove < 1 ? 'Shifty Shooter' : isThree() && toHoop().far > COURT.arc + 70 && badge('Limitless Range') ? 'Limitless Range' : 'Set Shot Specialist';
+
 // What the ratings do on the court
 const runSpeed = () => (200 + (build.speed - 25) * 2) * (hot('Lockdown Defender') ? 1.25 : hot('Slasher') ? 1.1 : 1);
 const jumpSpeed = () => (600 + (build.vertical - 25) * 4) * (hot('Rim Protector') ? 1.15 : 1);
@@ -269,7 +309,7 @@ function heading(dx, dz) {
 const inked = () => cfg.tattoos === 'Blackout';
 const CLOSE = 150, atLine = () => Math.abs(player.x - 599) < 24 && Math.abs(player.z) < 34;      // close shots, and standing at the free throw line
 function greenZone() {                   // Settings size, scaled by the rating for where you're standing
-  const rating = isThree() ? build.three : atLine() ? build.ft : toHoop().far < CLOSE ? build.close : build.mid, k = (0.35 + 0.65 * (rating - 25) / 74) * (hot(isThree() ? 'Sharpshooter' : 'Shot Creator') || (toHoop().far < CLOSE && hot('Post Scorer')) ? 1.6 : 1);
+  const rating = isThree() ? build.three : atLine() ? build.ft : toHoop().far < CLOSE ? build.close : build.mid, k = (0.35 + 0.65 * (rating - 25) / 74) * (hot(isThree() ? 'Sharpshooter' : 'Shot Creator') || (toHoop().far < CLOSE && hot('Post Scorer')) ? 1.6 : 1) * (1 + 0.07 * badge(shotBadge()));
   return GREEN_SIZES[cfg.green].map((v, i) => Math.min([0.52, 0.29][i], v * k));
 }
 let mode = 'play';                      // play | practice
@@ -287,7 +327,7 @@ function reset() {
   goat = null; if (!quiet) take.meter = take.left = 0;
   shots = 0; makes = 0; if (!quiet) { aura.waves = []; aura.heat = aura.makes = 0; }
   score = 0; timeLeft = GAME_SECONDS; streak = 0; netSwing = 0;
-  player = { x: 250, y: FLOOR, z: 0, vx: 0, vy: 0, vz: 0, aim: Math.PI / 2, face: 1, run: 0, charging: false, charge: 0, armsUp: 0, step: 0, stepWait: 0, shotJump: false, result: null, hand: 1, beat: 0, clip: 0, clipHand: 1, hang: 0, hangSide: 1, flow: null, flowing: 0, sway: 0, lastYaw: Math.PI / 2, bounce: 0, crossing: false, move: null, moveWait: 0, queue: [], dunk: null, stepKind: null, emote: 0, emoteNext: false, yaw: Math.PI / 2 };
+  player = { x: 250, y: FLOOR, z: 0, vx: 0, vy: 0, vz: 0, aim: Math.PI / 2, face: 1, run: 0, charging: false, charge: 0, armsUp: 0, step: 0, stepWait: 0, shotJump: false, result: null, hand: 1, beat: 0, sinceMove: 9, clip: 0, clipHand: 1, hang: 0, hangSide: 1, flow: null, flowing: 0, sway: 0, lastYaw: Math.PI / 2, bounce: 0, crossing: false, move: null, moveWait: 0, queue: [], dunk: null, stepKind: null, emote: 0, emoteNext: false, yaw: Math.PI / 2 };
   ball = { x: 280, y: FLOOR - BALL_R, z: 0, vx: 0, vy: 0, vz: 0, way: [1, 0], spin: 0, held: true, live: false, points: 2, cooldown: 0, below: false, green: false, dead: 0 };
   message = { text: '', life: 0, color: '#fff' };
   cam = null;
@@ -350,6 +390,8 @@ function arrowMove() {
 const NUMBER_MOVES = ['Crossover', 'Between the Legs', 'Behind the Back', 'Hesitation', 'In and Out', 'Spin Move'];      // keys 1 to 6, and 7 is a size-up
 const GAME_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyS', 'KeyA', 'KeyD', 'KeyL', 'KeyC', 'KeyT', 'KeyR', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Space', 'ShiftLeft', 'ShiftRight', 'Enter', 'Escape'];
 addEventListener('keydown', e => {
+  if (intro.on && !e.ctrlKey && !e.metaKey && !e.altKey) { skipIntro(); e.preventDefault(); return; }
+  if (!intro.on && isTyping() && typeKey(e)) { e.preventDefault(); return; }
   if (!GAME_KEYS.includes(e.code) || e.ctrlKey || e.metaKey || e.altKey) return;
   e.preventDefault();
   if (e.repeat && !(state === 'menu' && e.code.startsWith('Arrow'))) return;
@@ -440,7 +482,7 @@ function openMenu(name) {
   if (name === 'main') { if (state !== 'menu') newAct(); else spinAngle = 0.28; }
   state = 'menu'; player.charging = false;
   picked = screen === name ? 0 : Math.max(0, name === 'animations' && screen === 'shop' ? MENUS.animations.rows.findIndex(m => m.anim === shopKey) : from);
-  asking = '';
+  asking = ''; if (name === 'name') typing.text = profile.name; if (name === 'owner') { typing.text = ''; gift.link = ''; }
   if (name === 'camera' || name === 'animations' || name === 'shop') { reset(); demo.clip = ''; }
   screen = name;
   beep(440, 0.05);
@@ -455,12 +497,12 @@ const opens = (label, name) => ({ label, opens: name, act: () => openMenu(name) 
 const slider = (key, label) => ({ label, key, value: () => key === 'weight' ? `${build.weight} lb` : key === 'height' || key === 'wing' ? feet(build[key]) : build[key],
   act: by => setBuild(key, build[key] + by) });
 const clip = (key, label) => ({ label, anim: key, value: () => key === 'landing' ? LANDINGS.find(l => l.id === landing).name : cfg[key], act: () => openShelf(key) });
-const goBack = () => screen === 'create' ? lastStop() : openMenu(MENUS[screen].back || 'main');
+const goBack = () => welcome ? (screen === 'face' ? openMenu('name') : 0) : screen === 'create' ? lastStop() : openMenu(MENUS[screen].back || 'main');
 const BACK = { label: 'Back', act: goBack };
 const MENUS = {
   main: { title: 'CHROMEBOOK HOOPS', rows: [
     { ...opens('Play', 'play'), icon: 'ball', about: 'Quick Matchmaking, Practice' },
-    { ...opens('My Player', 'player'), icon: 'jersey', about: 'Builds, upgrades, outfit, face' },
+    { ...opens('My Player', 'player'), icon: 'jersey', about: 'Builds, upgrades, badges, outfit, face' },
     { ...opens('Animation Store', 'style'), icon: 'bolt', about: 'Jump shots, dribbles, dunks, emotes' },
     { ...opens('Rep', 'rep'), icon: 'crown', about: () => `${rankName()}.  Rewards and floor effects` },
     { ...opens('Tutorial', 'tutorial'), icon: 'book', about: 'Learn every move, controller and keyboard' },
@@ -472,7 +514,15 @@ const MENUS = {
     ...Object.keys(PARTS).map(k => ({ label: PARTS[k], note: learnedAll(k) ? '\u2713' : '', ready: true, act: () => startTutorial(k) })), opens('Move list', 'moves'), BACK]; } },
   moves: { title: 'MOVE LIST', back: 'tutorial', rows: [BACK], lines: [] },
   match: { title: 'MATCHMAKING', back: 'play', rows: [{ label: 'Cancel', act: goBack }] },
-  player: { title: 'MY PLAYER', get rows() { return [opens('My Builds', 'builds'), opens('Upgrade Build', 'upgrade'), opens('Outfit', 'customize'), opens('Face', 'face'), BACK]; } },
+  player: { title: 'MY PLAYER', get rows() { return [opens('My Builds', 'builds'), opens('Upgrade Build', 'upgrade'), { ...opens('Badges', 'badges'), note: `${badgeCount()} / ${Object.keys(BADGES).length}` }, opens('Outfit', 'customize'), opens('Face', 'face'), { ...opens('Name', 'name'), note: profile.name }, BACK]; } },
+  badges: { title: 'BADGES', back: 'player', get rows() { return [...Object.keys(BADGES).map(n => ({ label: n, note: TIERS[badge(n)] || 'LOCKED', shade: TIER_COLORS[badge(n)], about: badgeNote(n), act: () => beep(140, 0.1, 'sawtooth') })), BACK]; } },
+  name: { back: 'player', get title() { return welcome ? 'YOUR NAME' : 'NAME'; }, get rows() {
+    return [{ label: 'Name', field: true, act: () => { if (cleanName(typing.text)) saveName(); } }, { label: 'Give me a random one', act: () => { typing.text = randomName(); } }, { label: welcome ? 'Next: make your face' : 'Save', act: saveName }, ...(welcome ? [] : [BACK])];
+  } },
+  owner: { title: 'GIVE REP', back: 'rep', get rows() {
+    return [{ label: 'To', field: true, act: () => { picked = 1; } }, { label: 'Rank', value: () => RANKS[gift.rank].name, act: by => { gift.rank = 1 + (gift.rank - 1 + by + RANKS.length - 1) % (RANKS.length - 1); gift.link = ''; } },
+      { label: gift.link ? 'Copied! Copy it again' : 'Make the gift link', act: makeGift }, BACK];
+  } },
   upgrade: { title: 'UPGRADES', back: 'player', get rows() {
     if (!build.top) return [{ label: 'Create a build first', act: () => openMenu('builds') }, BACK];
     const all = maxCost();
@@ -483,7 +533,7 @@ const MENUS = {
     ];
   } },
   style: { title: 'STORE', rows: [opens('Animations', 'animations'), opens('Emotes', 'emotes'), BACK] },
-  rep: { title: 'REP', rows: [opens('Rep Rewards', 'rewards'), { label: 'Floor effect', value: () => floors().includes(rep.fx) ? rep.fx : 'None', act: by => { rep.fx = cycle(floors(), rep.fx, by); saveRep(); } }, BACK] },
+  rep: { title: 'REP', get rows() { return [opens('Rep Rewards', 'rewards'), { label: 'Floor effect', value: () => floors().includes(rep.fx) ? rep.fx : 'None', act: by => { rep.fx = cycle(floors(), rep.fx, by); saveRep(); } }, ...(isOwner() ? [opens('Give rep to a player', 'owner')] : []), BACK]; } },
   rewards: { title: 'REP REWARDS', back: 'rep', get rows() {
     return [...RANKS.map(q => ({ label: q.name, tint: q.color, note: rep.claimed.includes(q.name) ? 'CLAIMED' : rep.points >= q.at ? 'CLAIM' : `${coins(q.at)} REP`, ready: rep.points >= q.at && !rep.claimed.includes(q.name), about: `${coins(q.coins)} coins${q.gift ? ` and the ${q.gift}` : ''}`, act: () => claim(q) })), BACK];
   } },
@@ -492,11 +542,11 @@ const MENUS = {
     option('hat', 'Hat'), option('neck', 'Neck'), option('shirt', 'Shirt'), option('pants', 'Pants'), option('sleeves', 'Leg sleeves'),
     option('shoes', 'Shoes'), option('tattoos', 'Tattoos'), BACK,
   ] },
-  face: { title: 'FACE', back: 'player', rows: [
+  face: { get title() { return welcome ? 'YOUR FACE' : 'FACE'; }, back: 'player', get rows() { return [
     { label: 'Face preset', value: faceName, act: changeFace },
     option('head', 'Head width'), option('tone', 'Skin tone'), option('eyes', 'Eye color'), option('eyeshape', 'Eye shape'), option('brows', 'Eyebrows'), option('nose', 'Nose'),
-    option('lips', 'Lips'), option('cheeks', 'Cheeks'), option('jaw', 'Jaw'), option('hair', 'Hair'), option('beard', 'Beard'), BACK,
-  ] },
+    option('lips', 'Lips'), option('cheeks', 'Cheeks'), option('jaw', 'Jaw'), option('hair', 'Hair'), option('beard', 'Beard'), welcome ? { label: 'Done, let me play', act: endWelcome } : BACK,
+  ]; } },
   animations: { title: 'ANIMATIONS', back: 'style', rows: [
     clip('jumper', 'Jump shot'), clip('dribble', 'Dribble style'), clip('move', 'Dribble move (D)'), clip('stepback', 'Step back (A)'), clip('dunk', 'Dunk'),
     clip('landing', 'Shot landing (L)'), BACK,
@@ -535,12 +585,93 @@ const MENUS = {
   help: { title: 'HELP', back: 'settings', rows: [BACK], lines: [
     ['Arrows', 'Move in any direction'], ['Space', 'Jump'], ['S', 'Hold, then let go in the green to shoot'], ['S', 'While driving: layup, or dunk if you hold Shift to sprint'],
     ['A', 'Step back'], ['D', 'Hold it and tap an arrow: dribble moves.  Tap it alone: your equipped move'], ['T', 'Takeover, when the meter is full'], ['L', 'Change your emote during a game'], ['C', 'Change the camera during a game'], ['Esc', 'Main menu'],
-    ['Play', 'Earn coins and rep with every bucket'], ['Practice', 'No score, and the ball comes right back'],
+    ['Play', 'Solo court for now. Rep and coins will come from online games'], ['Practice', 'No score, and the ball comes right back'],
   ] },
   emotes: { title: 'EMOTES', back: 'style', rows: [
     ...LANDINGS.map(l => ({ label: l.name, id: l.id, act: () => setLanding(l.id) })), BACK,
   ] },
 };
+// ---------- Typing a name ----------
+const typing = { text: '' };
+const isTyping = () => state === 'menu' && MENUS[screen].rows.some(m => m.field);
+const cleanName = str => str.replace(/[^\p{L}\p{N} _.\-]/gu, '').replace(/ +/g, ' ').trim().slice(0, 14);
+const randomName = () => ['Splash', 'Bucket', 'Hoop', 'Swish', 'Ankle', 'Dime', 'Glass', 'Clutch'][Math.random() * 8 | 0] + ['King', 'Goat', 'Kid', 'Boss', 'Ace', 'Wave'][Math.random() * 6 | 0] + (10 + Math.random() * 90 | 0);
+function typeKey(e) {                            // true when the key went into the box
+  if (e.ctrlKey || e.metaKey || e.altKey || !e.key) return false;
+  if (e.key === 'Backspace') typing.text = typing.text.slice(0, -1);
+  else if ([...e.key].length === 1 && /[\p{L}\p{N} _.\-]/u.test(e.key)) { if (typing.text.length < 14) typing.text += e.key; }
+  else return false;
+  gift.link = ''; return true;
+}
+addEventListener('paste', e => { if (isTyping()) { typing.text = cleanName(typing.text + (e.clipboardData?.getData('text') || '')); e.preventDefault(); } });
+function saveName() {
+  const name = cleanName(typing.text);
+  if (name.length < 2) { notify('Type a name first: 2 letters or more', '#ff8a8a'); return beep(140, 0.15, 'sawtooth'); }
+  profile.name = name; keep('hoops-profile', profile); beep(880, 0.1);
+  openMenu(welcome ? 'face' : 'player');
+}
+function endWelcome() {
+  welcome = false; openMenu('main'); notify(`Welcome, ${profile.name}! You have ${coins(wallet.coins)} coins. Create a build in My Player`, '#7dffa8', 7);
+  if (gift.waiting) openGift(gift.waiting);
+}
+const notice = { text: '', color: '#fff', until: 0 };
+function notify(str, color = '#fff', seconds = 4) { Object.assign(notice, { text: str, color, until: performance.now() + seconds * 1000 }); }
+
+// ---------- Rep from the owner: links signed with a key only the owner has. The game only holds the half that checks them ----------
+const SITE = 'https://websiteexcellence8-prog.github.io/chromebookhoops.com/', OWNER_KEY = { kty: 'EC', crv: 'P-256', x: 'A9MG9Iw2RaoLEAx9fv54c0Aw_3zw0DDJPEetX8RdtOk', y: 'm3aLWwndD1QiKyPoHDLBqdIefTuLQ4bsfmOGuJq5U94' }, SIGNING = { name: 'ECDSA', hash: 'SHA-256' };
+const gift = { rank: 5, link: '', waiting: '' };
+const pack = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unpack = str => Uint8Array.from(atob(str.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+const bytesOf = str => new TextEncoder().encode(str);
+const ownerKey = d => crypto.subtle.importKey('jwk', { ...OWNER_KEY, d }, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+const signedByOwner = async (sig, data) => crypto.subtle.verify(SIGNING, await crypto.subtle.importKey('jwk', OWNER_KEY, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']), sig, data);
+async function makeGift() {
+  const name = cleanName(typing.text);
+  if (name.length < 2) { notify('Type their player name first', '#ff8a8a'); return beep(140, 0.15, 'sawtooth'); }
+  try {
+    const data = bytesOf(JSON.stringify([name.toLowerCase(), RANKS[gift.rank].name, pack(crypto.getRandomValues(new Uint8Array(6)))]));
+    const link = `${SITE}#gift=${pack(data)}.${pack(await crypto.subtle.sign(SIGNING, await ownerKey(kept('hoops-owner')), data))}`;
+    let copied = true; try { await navigator.clipboard.writeText(link); } catch { copied = false; }
+    if (!copied) prompt('Copy this link and send it to them:', link);
+    gift.link = link; beep(990, 0.1); notify(`Link ready. Send it to ${name}: opening it makes them ${RANKS[gift.rank].name}`, '#ffd24a', 8);
+  } catch { notify('Could not make the link in this browser', '#ff8a8a'); }
+}
+async function openGift(code) {
+  if (welcome) { gift.waiting = code; return; }
+  gift.waiting = '';
+  try {
+    const [data, sig] = code.split('.').map(unpack);
+    if (!await signedByOwner(sig, data)) throw 0;
+    const [to, name, id] = JSON.parse(new TextDecoder().decode(data)), r = RANKS.find(q => q.name === name);
+    if (to !== profile.name.toLowerCase()) return notify(`That gift is for "${to}". Your name is ${profile.name}`, '#ff8a8a', 8);
+    if (profile.gifts.includes(id)) return notify('You already opened that gift', '#ffd24a');
+    if (!r) throw 0;
+    profile.gifts.push(id); keep('hoops-profile', profile);
+    rep.points = Math.max(rep.points, r.at); if (r.fx) rep.fx = r.fx; saveRep();
+    beep(880, 0.1); setTimeout(() => beep(1320, 0.3), 100);
+    openMenu('rewards'); notify(`The owner made you ${r.name}! Claim your rewards`, r.color, 8);
+  } catch { notify('That gift link doesn\'t work', '#ff8a8a'); }
+}
+async function becomeOwner(d) {                  // from the private owner link
+  try {
+    const test = bytesOf('owner'); if (!await signedByOwner(await crypto.subtle.sign(SIGNING, await ownerKey(d), test), test)) throw 0;
+    if (!isOwner()) {                            // the owner keeps what they had before, or gets it here
+      const old = kept('hoops-old') || {};
+      keep('hoops-wallet', old['hoops-wallet'] || { coins: 9000000, owned: {} }); keep('hoops-rep', old['hoops-rep'] || { points: LEGEND.at, claimed: [], fx: 'Legend' });
+      if (old['hoops-builds']) keep('hoops-builds', old['hoops-builds']);
+      keep('hoops-old'); keep('hoops-profile', { ...profile, name: 'Glorals' }); keep('hoops-owner', d);
+    }
+    location.reload();
+  } catch { notify('That owner link doesn\'t work', '#ff8a8a'); }
+}
+function readLink() {
+  try {
+    const [, kind, code] = /^#(gift|owner)=(.+)$/.exec(location.hash) || []; if (!kind) return;
+    history.replaceState(null, '', location.pathname + location.search);       // don't leave it in the address bar
+    if (kind === 'gift') openGift(code); else becomeOwner(code);
+  } catch {}
+}
+addEventListener('hashchange', readLink);
 function menuKey(code) {
   if (making() && maker.walk) { if (code === 'Enter') player.x = stopX(maker.step); return; }      // Enter skips the walk
   const rows = MENUS[screen].rows, row = rows[picked];
@@ -552,7 +683,7 @@ function menuKey(code) {
 }
 const MENU_BOX = { x: 60, w: 430 };
 // Each group has its own color
-const GROUP_COLORS = { play: ['#3ddc74', 'play match'], player: ['#ffb03a', 'player builds upgrade customize face create'], style: ['#5cc8ff', 'style animations shop emotes'], rep: ['#ffd24a', 'rep rewards'], tutorial: ['#ff7eb6', 'tutorial moves'], settings: ['#b9a8ff', 'settings camera controls help'] };
+const GROUP_COLORS = { play: ['#3ddc74', 'play match'], player: ['#ffb03a', 'player builds upgrade badges customize face name create'], style: ['#5cc8ff', 'style animations shop emotes'], rep: ['#ffd24a', 'rep rewards owner'], tutorial: ['#ff7eb6', 'tutorial moves'], settings: ['#b9a8ff', 'settings camera controls help'] };
 const groupOf = name => Object.keys(GROUP_COLORS).find(g => GROUP_COLORS[g][1].split(' ').includes(name));
 const accent = (row = {}) => (GROUP_COLORS[groupOf(screen === 'main' ? row.opens : screen)] || ['#3ddc74'])[0];
 const slant = (x, y, w, h, lean = h * 0.22) => { ctx.beginPath(); ctx.moveTo(x + lean, y); ctx.lineTo(x + w, y); ctx.lineTo(x + w - lean, y + h); ctx.lineTo(x, y + h); ctx.closePath(); };
@@ -615,6 +746,7 @@ const missScale = () => 130 + toHoop().far * 0.2;
 function shoot() {
   let error = meterValue() - PERFECT;
   const green = error >= -greenZone()[0] && error <= greenZone()[1];
+  if (green) popBadge(shotBadge());
   player.result = {
     text: green ? 'GREEN!' : ((error < 0 ? -error - greenZone()[0] : error - greenZone()[1]) > 0.12 ? 'Very ' : 'Slightly ') + (error < 0 ? 'Early' : 'Late'),
     color: green ? '#3ddc74' : '#ffb03a', value: meterValue(), life: 0.8,
@@ -790,7 +922,7 @@ function dribbleMove(name = equipped('move'), boost = false, soft = 1, chain = f
   const rx = -Math.cos(p.aim), rz = Math.sin(p.aim);                       // his right
   let x = rx * to + hoop.x * (kind.spin ? 0.9 : 0.1), z = rz * to + hoop.z * (kind.spin ? 0.9 : 0.1);
   if (hard > 0.05) { x += mx * 0.8; z += mz * 0.8; const along = (x * rx + z * rz) * to; if (along < 0.45) { x += rx * to * (0.45 - along); z += rz * to * (0.45 - along); } }      // the left stick bends it
-  const size = Math.hypot(x, z) || 1, far = kind.far * (0.7 + build.handles * 0.0036) * (hot('Playmaker') ? 1.3 : 1) * (boost ? 1.25 : 1) * soft * (hard > 0.05 ? 1.12 : 1);
+  const size = Math.hypot(x, z) || 1, far = kind.far * (0.7 + build.handles * 0.0036) * (hot('Playmaker') ? 1.3 : 1) * (boost ? 1.25 : 1) * soft * (hard > 0.05 ? 1.12 : 1) * (p.sinceMove < 0.25 ? 1 + 0.05 * badge('Handles for Days') : 1);
   const s = Math.sin(p.yaw), c = Math.cos(p.yaw), k = tall(), bx = (ball.x - p.x) / k, bz = (ball.z - p.z) / k;
   p.move = { ...kind, name, t: 0, from, to, far, x: x / size, z: z / size, side: (x * rx + z * rz) * to / size * far, soft, vx: p.vx, vz: p.vz, start: [bx * s + bz * c, (p.y - ball.y) / k, bz * s - bx * c] };
   p.emote = 0; p.hang = 0;
@@ -912,7 +1044,9 @@ const RIM_ROLL = 34;
 function layItUp() {                             // let it go softly; an open layup drops
   const d = player.dunk;
   shots++;
-  ball.held = false; ball.live = true; ball.below = false; ball.green = false; ball.sure = Math.random() < 0.64 + build.layup * 0.004; ball.points = 2; ball.cooldown = 0.6; ball.call = `${d.name.toUpperCase()}! +2`;
+  ball.held = false; ball.live = true; ball.below = false; ball.green = false; ball.sure = Math.random() < 0.64 + build.layup * 0.004 + 0.03 * (d.part ? badge('Float Game') : d.euro || d.reverse ? badge('Layup Mixmaster') : 0);
+  if (ball.sure && (d.part || d.euro || d.reverse)) popBadge(d.part ? 'Float Game' : 'Layup Mixmaster');
+  ball.points = 2; ball.cooldown = 0.6; ball.call = `${d.name.toUpperCase()}! +2`;
   const apex = Math.min(ball.y, RIM.y) - (d.part ? 60 : 26), up = Math.sqrt(2 * (ball.y - apex) / BALL_GRAVITY), down = Math.sqrt(2 * (RIM.y - apex) / BALL_GRAVITY);
   ball.vy = -BALL_GRAVITY * up; ball.vx = (HOOP_X - ball.x) / (up + down); ball.vz = -ball.z / (up + down);
   if (!ball.sure) ball.vz += (ball.z > 0 ? -1 : 1) * RIM_ROLL / (up + down);       // rolls off the side of the rim
@@ -1104,7 +1238,7 @@ function lastStop() {                            // one station back, or out of 
   Object.assign(build, maker.before); leaveMaker();
 }
 function leaveMaker() { reset(); openMenu('builds'); }
-const startAt = max => Math.round(25 + (max - 25) * 0.25);
+const startAt = () => 25;                        // every new build starts at the bottom: 60 overall
 function finishBuild() {
   build.top = ratingsOf(build);                    // what you set is the ceiling; coins get you there
   for (const k of RATING_KEYS) build[k] = startAt(build.top[k]);
@@ -1254,7 +1388,7 @@ const RANKS = [
   { name: 'Legend', at: 50000, color: '#ffd24a', coins: 250000, fx: 'Legend', gift: 'Legend floor, gold name' },
 ];
 const LEGEND = RANKS[RANKS.length - 1], LEVEL = 10000, LEVEL_COINS = 25000;       // past Legend: a coin prize every level
-const rep = { points: LEGEND.at, claimed: [], fx: 'Legend' };                     // you start at the top
+const rep = { points: 0, claimed: [], fx: '' };
 try {
   const saved = JSON.parse(localStorage.getItem('hoops-rep'));
   if (saved && Number.isFinite(saved.points) && Array.isArray(saved.claimed)) Object.assign(rep, { points: saved.points, claimed: saved.claimed, fx: String(saved.fx || '') });
@@ -1266,8 +1400,9 @@ const rankName = () => rank().name + (legendLevel() ? ` ${legendLevel() + 1}` : 
 const floors = () => ['None', ...RANKS.filter(r => r.fx && rep.points >= r.at).map(r => r.fx)];
 const floorFx = () => floors().includes(rep.fx) && rep.fx !== 'None' ? RANKS.find(r => r.fx === rep.fx) : null;
 const flash = { rep: 0, coins: 0, life: 0 };
-function earn(points, extra = 0) {               // a bucket in Play pays rep and coins
-  if (quiet || mode !== 'play' || state !== 'play') return;
+const paying = () => false;                      // shooting around alone pays nothing. Turn on when matchmaking finds real opponents
+function earn(points, extra = 0) {               // a bucket in a real game pays rep and coins
+  if (quiet || !paying() || mode !== 'play' || state !== 'play') return;
   const amount = Math.round((points * 10 + extra) * (take.left ? 1.5 : 1)), before = rank(), level = legendLevel();
   rep.points += amount; wallet.coins += points * 100;
   Object.assign(flash, { rep: amount, coins: points * 100, life: 1.6 });
@@ -1282,9 +1417,10 @@ function claim(r) {
 }
 
 // ---------- Upgrades: a new build starts low, and coins raise each rating to the max you set ----------
-const upgradeCost = v => Math.round((150 + (v - 25) ** 2 * 1.4) / 10) * 10;       // price of going from v to v + 1
-const costTo = (v, max) => { let sum = 0; for (; v < max; v++) sum += upgradeCost(v); return sum; };
-const maxCost = () => build.top ? RATING_KEYS.reduce((sum, k) => sum + costTo(build[k], build.top[k]), 0) : 0;
+// Each point costs a bit more than the last one, whichever stat it goes to: 60 to 85 overall is just under 40,000, then it climbs fast
+const pointCost = n => n < 534 ? Math.round(20 + n * 0.2) : Math.round(130 + (n - 534) * 8);
+const upgradeCost = () => pointCost(pointsUsed() - 450);
+const maxCost = () => { let sum = 0; if (build.top) for (let n = pointsUsed() - 450, end = RATING_KEYS.reduce((t, k) => t + Math.max(build[k], build.top[k]), 0) - 450; n < end; n++) sum += pointCost(n); return sum; };
 const topOverall = b => b.top ? as({ ...b, ...b.top }, overall) : as(b, overall);
 let shelf = 0;                                   // which group of ratings is showing
 function pay(price) {
@@ -1292,7 +1428,7 @@ function pay(price) {
   wallet.coins -= price; saveWallet(); return true;
 }
 function upgrade(k) {
-  if (!build.top || build[k] >= build.top[k] || !pay(upgradeCost(build[k]))) return;
+  if (!build.top || build[k] >= build.top[k] || !pay(upgradeCost())) return;
   build[k]++; builds[using] = { ...build }; saveBuild(); beep(620 + build[k] * 4, 0.05);
 }
 function upgradeAll() {
@@ -1377,7 +1513,7 @@ function runDemo(dt) {
 }
 
 function canDunk() {
-  return ball.held && player.y < FLOOR - 95 + (tall() - 1) * 150 && toHoop().far < 31 + dunkRange() && player.x < RIM.right;
+  return ball.held && player.y < FLOOR - 95 + (tall() - 1) * 150 && toHoop().far < 31 + dunkRange() + 10 * badge('Rise Up') && player.x < RIM.right;
 }
 function dunk() {
   shots++;
@@ -1641,6 +1777,7 @@ function holdBall() {
 function step(dt) {
   const p = player, keys = quiet ? demo.keys : window_keys;
   stepClip(dt); stepFlow(dt);
+  if (!p.charging) p.sinceMove = p.move || p.step ? 0 : p.sinceMove + dt;
   if (!p.move && !(p.hang > 0.25)) p.beat += dt * (dribbling().rate + (Math.PI / MY_DRIBBLE.time - dribbling().rate) * p.clip);
   p.moveWait = Math.max(0, p.moveWait - dt);
   if (p.dunk) { stepDunk(dt); if (is3()) moveCamera(dt); return settle(dt); }
@@ -1648,7 +1785,7 @@ function step(dt) {
   const phi = camera() === 'Side' ? 0 : cam ? cam.phi : Math.PI / 2, side = camera() === 'Side';
   let [mx, mz, hard] = steer();
   const moving = hard > 0.05;
-  let pace = runSpeed() * (p.charging ? 0.55 : sprinting() ? 1.28 : 1);
+  let pace = runSpeed() * (p.sinceMove < 0.6 ? 1 + 0.05 * badge('Lightning Launch') : 1) * (p.charging ? 0.55 : sprinting() ? 1.28 : 1);
   const flexAge = landing === 'guns out' && p.emote > 0 ? EMOTE_TIME - p.emote : 0;
   if (flexAge > TURN_START + TURN_TIME / 2) {              // turn away from the hoop and show it to the camera...
     p.face = -hoopSide();
@@ -1714,13 +1851,13 @@ function settle(dt) {                            // the ball, the messages and t
     if (mode !== 'play' && ball.dead > 0.6 && !p.emote && !p.emoteNext && !p.armsUp) {
       ball.held = true; ball.green = false; ball.dead = 0;          // practice: ball comes right back
     }
-    if (!ball.live && !ball.cooldown && Math.hypot(ball.x - p.x, ball.z - p.z) < (30 + build.rebound * 0.2) * (hot('Glass Cleaner') ? 2.2 : 1) &&
+    if (!ball.live && !ball.cooldown && Math.hypot(ball.x - p.x, ball.z - p.z) < (30 + build.rebound * 0.2) * (hot('Glass Cleaner') ? 2.2 : 1) * (1 + 0.14 * badge('Rebound Chaser')) &&
         ball.y > p.y - 170 * tall() && ball.y < p.y + 5) {
       ball.held = true; ball.green = false;
     }
   }
 
-  message.life = Math.max(0, message.life - dt);
+  message.life = Math.max(0, message.life - dt); badgePop.life = Math.max(0, badgePop.life - dt);
   netSwing = Math.max(0, netSwing - dt * 2);
   if (clockOn()) timeLeft = Math.max(0, timeLeft - dt);
   if (clockOn() && timeLeft === 0 && !ball.live) {           // a shot in the air at the buzzer still counts
@@ -3124,11 +3261,13 @@ function coin(x, y, r) {
 }
 // Name and coins, always in the top right corner
 function drawPlate() {
+  const left = (notice.until - performance.now()) / 1000;
+  if (left > 0) { ctx.globalAlpha = Math.min(1, left * 2); ctx.font = face(17); const w = Math.min(W - 40, (ctx.measureText(notice.text).width || 300) + 44); ctx.fillStyle = '#14121ff2'; slant(12, 8, w, 32, 8); ctx.fill(); text(notice.text, 34, 30, 17, notice.color, 'left'); ctx.globalAlpha = 1; }
   const amount = coins(wallet.coins);
-  ctx.font = face(17); const a = ctx.measureText(amount).width || 80, b = ctx.measureText(PLAYER_NAME).width || 60, q = rank(), top = q === LEGEND, w = a + b + 96, x = W - 12 - w;
+  ctx.font = face(17); const a = ctx.measureText(amount).width || 80, b = ctx.measureText((profile.name || 'New player')).width || 60, q = rank(), top = q === LEGEND, w = a + b + 96, x = W - 12 - w;
   ctx.fillStyle = '#14121fe6'; slant(x, 8, w, 32, 8); ctx.fill();
   ctx.save(); ctx.translate(x + 26, 24); ctx.scale(0.62, 0.62); drawIcon('crown', 0, 0, q.color); ctx.restore();
-  text(PLAYER_NAME, x + 44, 30, 17, top ? LEGEND.color : '#fff', 'left'); text(amount, W - 26, 30, 17, '#ffd24a', 'right');
+  text((profile.name || 'New player'), x + 44, 30, 17, top ? LEGEND.color : '#fff', 'left'); text(amount, W - 26, 30, 17, '#ffd24a', 'right');
   coin(W - 26 - a - 14, 24, 9);
 }
 // Overall and build name, top right
@@ -3192,13 +3331,14 @@ function drawMenu() {
       return;
     }
     text(m.label, x + 18, base, size, on ? dark : m.tint || '#fff', 'left');
-    if (m.note) text(m.note, x + w - 16, base, small, on ? dark : m.ready ? '#7dffa8' : '#ffffff88', 'right');
+    if (m.field) { const str = typing.text + (performance.now() % 1000 < 550 ? '|' : ''); text(str || ' ', x + 100, base, size, on ? dark : '#fff', 'left'); if (!typing.text) text('type here', x + 112, base, small, on ? '#06331a88' : '#ffffff55', 'left'); }
+    if (m.note) text(m.note, x + w - 16, base, small, on ? dark : m.shade || (m.ready ? '#7dffa8' : '#ffffff88'), 'right');
     if (m.cost) { text(coins(m.cost), x + w - 16, base, small, on ? dark : '#ffd24a', 'right'); }
     if (m.stat) {
       const max = build.top[m.stat], now = build[m.stat], bar = v => 120 * (v - 25) / 74, mid = y + (row - 5) / 2 - 4;
       ctx.fillStyle = on ? '#06331a44' : '#ffffff1c'; ctx.fillRect(x + 150, mid, 120, 8); ctx.fillStyle = on ? '#06331a66' : '#ffffff44'; ctx.fillRect(x + 150, mid, bar(max), 8); ctx.fillStyle = on ? dark : GROUPS[PAGES[shelf]].color; ctx.fillRect(x + 150, mid, Math.max(3, bar(now)), 8);
       text(`${now} / ${max}`, x + 330, base, small, on ? dark : '#fff', 'right');
-      text(now >= max ? 'MAX' : coins(upgradeCost(now)), x + w - 16, base, small, on ? dark : now >= max ? '#7dffa8' : '#ffd24a', 'right');
+      text(now >= max ? 'MAX' : coins(upgradeCost()), x + w - 16, base, small, on ? dark : now >= max ? '#7dffa8' : '#ffd24a', 'right');
       return;
     }
     if (m.key) {
@@ -3247,27 +3387,30 @@ function drawMenu() {
     text(`${overall()}`, x + w, 128, 50, '#ffd24a', 'right'); text(`OVR, up to ${topOverall(build)}`, x + w - 74, 128, 14, '#ffffffbb', 'right');
     text(over.stat ? 'Enter or right arrow: +1. Hold right arrow to keep going' : over.cost && asking !== 'max' ? 'Raises every stat to its max' : '', x, 520, 15, '#ffffffbb', 'left');
   }
+  if (screen === 'badges' && over.about) text(over.about, x, 520, 15, over.shade === TIER_COLORS[0] ? '#ffffffbb' : over.shade, 'left');
+  if (screen === 'name') text(welcome ? 'This is what other players will see. You can change it later' : 'Letters and numbers, up to 14', x, 365, 16, '#ffffffbb', 'left');
+  if (screen === 'owner') ['Type their player name exactly, pick a rank, and send them the link.', 'It works once per device, and only for that name.', 'They can also claim the coins that come with each rank.'].forEach((str, i) => text(str, x, 365 + i * 22, 15, '#ffffffbb', 'left'));
   if (screen === 'rewards' && over.about) text(over.about, x, 520, 17, over.tint, 'left');
   if (screen === 'rep' || screen === 'rewards') {
-    const q = rank(), next = RANKS[RANKS.indexOf(q) + 1], from = next ? q.at : LEGEND.at + legendLevel() * LEVEL, to = next ? next.at : from + LEVEL, top = screen === 'rep' ? 330 : 0;
+    const q = rank(), next = RANKS[RANKS.indexOf(q) + 1], from = next ? q.at : LEGEND.at + legendLevel() * LEVEL, to = next ? next.at : from + LEVEL, top = screen === 'rep' ? 162 + menu.rows.length * row : 0;
     if (top) {
       drawIcon('crown', x + 24, top + 14, q.color); text(rankName().toUpperCase(), x + 54, top + 27, 38, q.color, 'left'); text(`${coins(rep.points)} REP`, x + w, top + 27, 18, '#fff', 'right');
       ctx.fillStyle = '#ffffff22'; slant(x, top + 44, w, 14, 5); ctx.fill(); ctx.fillStyle = q.color; slant(x, top + 44, Math.max(14, w * (rep.points - from) / (to - from)), 14, 5); ctx.fill();
       text(next ? `${coins(next.at - rep.points)} to ${next.name}` : `${coins(to - rep.points)} to Legend ${legendLevel() + 2}: ${coins(LEVEL_COINS)} coins`, x, top + 82, 15, '#ffffffbb', 'left');
-      text('Twos 20, threes 30, greens +15, more in takeover', x, top + 106, 15, '#ffffff88', 'left');
+      text('You\'ll earn rep and coins in online games, once they\'re here', x, top + 106, 15, '#ffffff88', 'left');
     }
   }
   if (screen === 'match') {
     const age = (performance.now() - matchStart) / 1000;
     text(age < 1.5 ? 'Finding a court' + '.'.repeat(1 + Math.floor(age * 3) % 3) : 'Court found!', x, 260, 28, age < 1.5 ? '#fff' : '#3ddc74', 'left');
     ctx.fillStyle = '#ffffff22'; slant(x, 280, w, 12, 5); ctx.fill(); ctx.fillStyle = '#3ddc74'; slant(x, 280, Math.max(12, w * clamp(age / 1.8, 0, 1)), 12, 5); ctx.fill();
-    text('No online yet, so the court is all yours', x, 325, 16, '#ffffff99', 'left');
+    text('No online yet: solo court, no rep or coins', x, 325, 16, '#ffffff99', 'left');
   }
   if (screen === 'moves') drawMoveList();
   if (screen === 'camera') text(is3() ? 'In a game, press C to switch angles' : 'Set Player graphics to 3D to use these', x, 390, 16, '#ffffffbb', 'left');
   if (screen === 'controls') text(padName ? 'Controller connected' : 'No controller yet: plug it in and press any button', 725, 128, 16, padName ? '#7dffa8' : '#ffd24a');
   if (screen === 'main') text(`Best score ${best}`, x, 516, 15, '#ffffffbb', 'left');
-  if (!inStore() && !making()) text('\u2191 \u2193 choose    Enter select' + (MENUS[screen].rows.some(m => m.value) ? '    \u2190 \u2192 change' : '') + (screen === 'main' ? '' : '    Esc back') + (is3() && !menu.lines && screen !== 'camera' ? '    Drag to turn' : ''), 725, 535, 13, '#ffffff99');
+  if (!inStore() && !making()) text('\u2191 \u2193 choose    Enter select' + (MENUS[screen].rows.some(m => m.value) ? '    \u2190 \u2192 change' : '') + (screen === 'main' || (welcome && screen === 'name') ? '' : '    Esc back') + (is3() && !menu.lines && screen !== 'camera' ? '    Drag to turn' : ''), 725, 535, 13, '#ffffff99');
   if (!menu.lines && !live) {
     if (screen === 'face' && is3()) {      // close-up
       const whole = FRAME, zoom = 10.5 / tall(), turn = spinAngle;
@@ -3305,6 +3448,10 @@ function drawScene() {
     drawGoat();
     ctx.save(); ctx.translate(0, player.z * FLAT_DEPTH); drawPlayer(); ctx.restore();
     drawBall(); drawHoopFront();
+  }
+  if (badgePop.life > 0 && mode !== 'tutorial') {
+    const c = TIER_COLORS[badgePop.tier]; ctx.globalAlpha = Math.min(1, badgePop.life * 2); ctx.fillStyle = '#14121fdd'; slant(12, 154, 250, 42, 8); ctx.fill(); ctx.fillStyle = c; slant(18, 158, 30, 34, 7); ctx.fill();
+    drawIcon('bolt', 33, 175, '#14121f'); text(badgePop.name, 58, 173, 16, '#fff', 'left'); text(TIERS[badgePop.tier], 58, 189, 13, c, 'left'); ctx.globalAlpha = 1;
   }
   drawMeter(); if (mode !== 'tutorial') drawTakeover();
   if (is3()) { ctx.fillStyle = '#14121faa'; ctx.beginPath(); ctx.roundRect(12, 12, 250, 88, 8); ctx.fill(); }
@@ -3407,6 +3554,8 @@ function drawIntro(now) {
 const skipIntro = () => { if (!intro.on) return false; intro.on = false; return true; };
 
 reset(); newAct();
+if (welcome) screen = 'name';
+readLink();
 requestAnimationFrame(frame);
 </script>
 </body>
