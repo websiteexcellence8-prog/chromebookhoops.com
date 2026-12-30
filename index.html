@@ -2,6 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<!-- Only the code in this file may run, and the page can't load from or send to anywhere else -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Chromebook Hoops</title>
 <style>
@@ -36,21 +39,22 @@ const LANDINGS = [                      // choices in the top-right menu
   { id: 'windmill', name: 'Windmill' },
   { id: 'none', name: 'None' },
 ];
-const START_COINS = 30000;
+const START_COINS = 30000, OWNER_COINS = 900000000;
 // Who's playing on this device. Saves from before names existed are set aside, so nobody starts with the old free millions
 const keep = (key, value) => { try { value === undefined ? localStorage.removeItem(key) : localStorage.setItem(key, JSON.stringify(value)); } catch {} };
 const kept = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
 const profile = { name: '', gifts: [] };
 {
   const saved = kept('hoops-profile');
-  if (saved && typeof saved.name === 'string') Object.assign(profile, { name: saved.name.slice(0, 14), gifts: Array.isArray(saved.gifts) ? saved.gifts : [] });
+  if (saved && typeof saved.name === 'string') Object.assign(profile, { name: saved.name.slice(0, 14), gifts: Array.isArray(saved.gifts) ? saved.gifts : [], title: typeof saved.title === 'string' ? saved.title.slice(0, 14) : '' });
   else {
     const old = {}; for (const k of ['hoops-wallet', 'hoops-rep', 'hoops-builds']) { const v = kept(k); if (v) old[k] = v; }
     if (Object.keys(old).length) { keep('hoops-old', old); for (const k in old) keep(k); }
     keep('hoops-profile', profile);
   }
 }
-const isOwner = () => !!kept('hoops-owner');
+let ownerNow = !!kept('hoops-owner');       // checked against the real key right after loading
+const isOwner = () => ownerNow;
 let welcome = !profile.name;            // first time here: name, then face
 const INK = '#000000';                  // blackout tattoos
 const SIDE_YAW = 62 * Math.PI / 180;     // how far the body turns away from the camera
@@ -65,14 +69,19 @@ try { best = Number(localStorage.getItem('hoops-best')) || 0; } catch {}
 // Everything you can change in the menus; the first choice is the default
 const SCALE = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'];
 const CHOICES = {
-  hat: ['Godz Pharaoh', 'Headband', 'Black Headband', 'None'], neck: ['None', 'Pharaoh Collar'],
-  shirt: ['None', 'Blue 23'], pants: ['Godz Pants', 'Just Don Shorts', 'Blue Shorts'],
+  hat: ['None', 'Headband', 'Black Headband', 'White Headband', 'Red Headband', 'Snapback', 'Backwards Cap', 'Beanie', 'Bucket Hat', 'Durag', 'Camo Cap', 'Neon Visor', 'Top Dog Ears', 'Gold Crown', 'Godz Pharaoh'],
+  neck: ['None', 'Dog Tags', 'Gold Chain', 'Pharaoh Collar'],
+  shirt: ['Grey Tee', 'None', 'White Tee', 'Black Tee', 'Black Tank', 'Red Hoodie', 'Black Hoodie', 'Blue 23', 'Boot Camp Bomber', '90s Windbreaker', 'Top Dog Jersey', 'Gold Rush Jersey'],
+  pants: ['Black Sweatpants', 'Grey Sweatpants', 'Blue Shorts', 'Black Shorts', 'Blue Jeans', 'Black Jeans', 'Camo Cargos', '90s Track Pants', 'Top Dog Shorts', 'Gold Rush Shorts', 'Just Don Shorts', 'Godz Pants'],
   sleeves: ['None', 'Gold (Both)', 'Gold (One)', 'Black (Both)', 'Black (One)', 'White (Both)', 'White (One)'],
-  shoes: ['Gold Loafers', 'Black & Red', 'White Sneakers'], tattoos: ['Blackout', 'None'],
+  shoes: ['White Sneakers', 'Red & White', 'Royal Blue', 'All Black', 'Volt', 'Black & Red', 'Combat Boots', '90s Runners', 'Gold Sneakers', 'Gold Loafers'],
+  tattoos: ['None', 'Rose Tats', 'Spread of Darkness', 'Half Rose Half Black', 'Blackout'],
+  court: ['Night Gym', 'Venice Beach', 'Rooftop', 'City Park', 'Boot Camp', '90s Event', 'Gold Rush', 'Top Dog Arena'],
+  meter: ['Funnel', 'Bar', 'Ring', 'Arrow', 'Ball'], greenfx: ['Goat', 'Lightning', 'Flames', 'Splash', 'Roses', 'Money', 'Top Dog'],
   tone: ['Brown', 'Deep', 'Dark', 'Tan', 'Light', 'Fair'], eyes: ['Brown', 'Hazel', 'Green', 'Blue'], brows: ['Medium', 'Thick', 'Thin'],
   nose: ['Medium', 'Wide', 'Narrow'], lips: ['Medium', 'Full', 'Thin'], jaw: ['Medium', 'Strong', 'Slim'], 
   head: ['Wide', 'Extra Wide', 'Medium', 'Slim'], cheeks: ['Medium', 'High', 'Full', 'Lean'], eyeshape: ['Medium', 'Round', 'Narrow'],
-  hair: ['Low Cut', 'Skin Fade', 'Short Fro'], beard: ['Chin Beard', 'Full Beard', 'Stubble', 'None'],
+  hair: ['Low Cut', 'Skin Fade', 'Waves', 'Short Fro', 'Big Afro', 'Braids', 'Long Braids', 'Short Dreads', 'Long Dreads'], beard: ['Chin Beard', 'Goatee', 'Full Beard', 'Stubble', 'None'],
   sound: ['On', 'Off'], clock: ['Off', 'On'], green: ['Huge', 'Medium', 'Small'], graphics: ['3D', 'Flat'],
   jumper: ['Patty Mills', 'Stephen Curry', 'Kevin Durant', 'Ray Allen', 'Michael Porter Jr.'],
   dribble: ['Basic', 'Ja Morant', 'Zach LaVine', 'Kyrie Irving', 'Giannis', 'My Dribble'], move: ['Crossover', 'Between the Legs', 'Behind the Back', 'Spin Move'],
@@ -80,28 +89,36 @@ const CHOICES = {
   camera: ['2K', '2K Low', 'Side'], zoom: SCALE, height: SCALE,
 };
 const DEFAULTS = { zoom: '5', height: '5' };
+const WEAR = ['hat', 'neck', 'shirt', 'pants', 'sleeves', 'shoes', 'tattoos'];        // things you have to own. The first of each is what a new player starts with
 const cfg = {};
+let savedLook = null;
 {
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem('hoops-settings')) || {}; } catch {}
   if (saved.look !== 2 && saved.pants === 'Godz Pants' && saved.sleeves === 'White (Both)') saved.sleeves = 'None';   // once: bare legs under the Godz pants
+  if (WEAR.some(k => saved[k])) savedLook = Object.fromEntries(WEAR.map(k => [k, saved[k]]));
   cfg.look = 2;
   for (const k in CHOICES) cfg[k] = CHOICES[k].includes(saved[k]) ? saved[k] : DEFAULTS[k] || CHOICES[k][0];
 }
 function change(key, by = 1) {
-  const list = CHOICES[key];
+  const list = by && WEAR.includes(key) ? CHOICES[key].filter(n => owns(key, n)) : CHOICES[key];      // clothes: only what you own
   const i = list.indexOf(cfg[key]) + by;
-  cfg[key] = list === SCALE ? list[clamp(i, 0, 9)] : list[(i + list.length) % list.length];
+  if (by) cfg[key] = list === SCALE ? list[clamp(i, 0, 9)] : list[(i + list.length) % list.length];
   try { localStorage.setItem('hoops-settings', JSON.stringify(cfg)); } catch {}
 }
 // Full fits: picking one sets every piece at once
 const OUTFITS = {
+  Starter: { hat: 'None', neck: 'None', shirt: 'Grey Tee', pants: 'Black Sweatpants', sleeves: 'None', shoes: 'White Sneakers', tattoos: 'None' },
   'Basketball Godz': { hat: 'Godz Pharaoh', neck: 'None', shirt: 'None', pants: 'Godz Pants', sleeves: 'None', shoes: 'Gold Loafers', tattoos: 'Blackout' },
   'Gold Rush': { hat: 'Black Headband', neck: 'Pharaoh Collar', shirt: 'None', pants: 'Just Don Shorts', sleeves: 'Gold (Both)', shoes: 'Black & Red', tattoos: 'Blackout' },
+  'Gold Rush Suit': { hat: 'Gold Crown', neck: 'Gold Chain', shirt: 'Gold Rush Jersey', pants: 'Gold Rush Shorts', sleeves: 'Gold (Both)', shoes: 'Gold Sneakers', tattoos: 'Rose Tats' },
+  'Boot Camp': { hat: 'Camo Cap', neck: 'Dog Tags', shirt: 'Boot Camp Bomber', pants: 'Camo Cargos', sleeves: 'None', shoes: 'Combat Boots', tattoos: 'None' },
+  '90s Event': { hat: 'Neon Visor', neck: 'None', shirt: '90s Windbreaker', pants: '90s Track Pants', sleeves: 'None', shoes: '90s Runners', tattoos: 'None' },
+  'Top Dog': { hat: 'Top Dog Ears', neck: 'Gold Chain', shirt: 'Top Dog Jersey', pants: 'Top Dog Shorts', sleeves: 'Black (Both)', shoes: 'Black & Red', tattoos: 'Half Rose Half Black' },
 };
 const outfitName = () => Object.keys(OUTFITS).find(n => Object.entries(OUTFITS[n]).every(([k, v]) => cfg[k] === v)) || 'Custom';
 function changeOutfit(by) {
-  const names = Object.keys(OUTFITS), i = names.indexOf(outfitName());
+  const names = Object.keys(OUTFITS).filter(n => Object.entries(OUTFITS[n]).every(([k, v]) => owns(k, v))), i = names.indexOf(outfitName());
   Object.assign(cfg, OUTFITS[names[i < 0 ? 0 : (i + by + names.length) % names.length]]);
   change('hat', 0);                     // saves everything
 }
@@ -275,12 +292,31 @@ const BADGES = {
   'Lightning Launch': { any: ['speed', 'handles'], at: [74, 83, 90, 95, 99], about: 'Burst of speed right out of a dribble move' },
   'Rebound Chaser': { any: ['rebound'], at: [65, 76, 86, 93, 99], about: 'Grab loose balls from further away' },
 };
-const badge = name => { const b = BADGES[name], best = Math.max(...b.any.map(k => build[k])); return b.tallest && build.height > b.tallest ? 0 : b.at.filter(v => best >= v).length; };
+const rated = name => { const b = BADGES[name], best = Math.max(...b.any.map(k => build[k])); return b.tallest && build.height > b.tallest ? 0 : b.at.filter(v => best >= v).length; };
+// Badges are ground out too: do the thing in Play enough times. Your badge is the lower of what your ratings allow and what you've ground
+const GRIND_AT = [10, 30, 75, 150, 300];
+const grind = {};
+for (const name in BADGES) { const n = (kept('hoops-grind') || {})[name]; grind[name] = Number.isFinite(n) ? clamp(Math.floor(n), 0, GRIND_AT[4]) : 0; }
+const grindTier = name => GRIND_AT.filter(n => grind[name] >= n).length;
+const badge = name => isOwner() ? rated(name) : Math.min(rated(name), grindTier(name));
+const grindLevels = () => Object.keys(BADGES).reduce((sum, n) => sum + grindTier(n), 0);
+const START_CAP = 85, LEVELS_PER_POINT = 2;      // everyone but the owner stops at 85 overall; every 2 badge levels raises that by 1, up to 99
+const capOverall = () => isOwner() ? 99 : Math.min(99, START_CAP + Math.floor(grindLevels() / LEVELS_PER_POINT));
+const capPoints = () => capOverall() >= 99 ? POINTS : Math.ceil(450 + (capOverall() - 0.5 - 60) * (POINTS - 450) / 39);
+const grindWait = {};
+function grindUp(name) {                         // only real reps in Play count, not practice, the tutorial or store clips
+  const now = performance.now();
+  if (quiet || mode !== 'play' || state !== 'play' || isOwner() || grind[name] >= GRIND_AT[4] || now < (grindWait[name] || 0)) return;
+  grindWait[name] = now + 1200;
+  const tier = grindTier(name), cap = capOverall();
+  grind[name]++; keep('hoops-grind', grind);
+  if (grindTier(name) > tier) notify(`${name}: ${TIERS[tier + 1]} grind done!${capOverall() > cap ? ` You can now upgrade to ${capOverall()} overall` : ''}`, TIER_COLORS[tier + 1], 6);
+}
 const badgeCount = () => Object.keys(BADGES).filter(badge).length;
 function badgeNote(name) {
   const b = BADGES[name], t = badge(name);
   if (b.tallest && build.height > b.tallest) return `${b.about}. Only for ${feet(b.tallest)} and under`;
-  return `${b.about}. ${t < 5 ? `${TIERS[t + 1]} at ${b.at[t]} ${b.any.map(k => RATINGS[k]).join(' or ')}` : 'Maxed'}`;
+  return `${b.about}. ${t < 5 ? `${TIERS[t + 1]} needs ${b.at[t]} ${b.any.map(k => RATINGS[k]).join(' or ')}` : 'Maxed'}`;
 }
 const badgePop = { name: '', tier: 0, life: 0 };
 function popBadge(name) { const tier = badge(name); if (tier && !quiet) Object.assign(badgePop, { name, tier, life: 1.8 }); }
@@ -352,6 +388,7 @@ function beep(freq, length = 0.1, type = 'sine', volume = 0.12) {
 }
 
 function bleat() {
+  if (cfg.greenfx !== 'Goat') { const [a, b, kind] = { Lightning: [1500, 90, 'sawtooth'], Flames: [180, 420, 'triangle'], Splash: [900, 300, 'sine'], Roses: [660, 990, 'sine'], Money: [1320, 1760, 'triangle'], 'Top Dog': [210, 150, 'sawtooth'] }[cfg.greenfx]; beep(a, 0.1, kind); if (!quiet) setTimeout(() => beep(b, 0.18, kind), 90); return; }
   if (cfg.sound === 'Off' || quiet) return;
   try {
     audio ??= new AudioContext();
@@ -453,7 +490,7 @@ canvas.addEventListener('pointerdown', e => {
   if (state === 'menu') {
     if (making() && maker.walk) return;
     const i = menuRowAt(e);
-    if (i < 0) { if (!MENUS[screen].lines && screen !== 'camera' && !inStore()) dragging = e.clientX; return; }
+    if (i < 0) { if (!MENUS[screen].lines && !viewing() && !inStore()) dragging = e.clientX; return; }
     picked = i;
     const row = MENUS[screen].rows[i], box = canvas.getBoundingClientRect(), x = (e.clientX - box.left) * W / box.width;
     if (row.key) {                               // click a bar to set it
@@ -482,8 +519,8 @@ function openMenu(name) {
   if (name === 'main') { if (state !== 'menu') newAct(); else spinAngle = 0.28; }
   state = 'menu'; player.charging = false;
   picked = screen === name ? 0 : Math.max(0, name === 'animations' && screen === 'shop' ? MENUS.animations.rows.findIndex(m => m.anim === shopKey) : from);
-  asking = ''; if (name === 'name') typing.text = profile.name; if (name === 'owner') { typing.text = ''; gift.link = ''; }
-  if (name === 'camera' || name === 'animations' || name === 'shop') { reset(); demo.clip = ''; }
+  asking = ''; if (name === 'name') typing.text = profile.name; if (name === 'title') typing.text = profile.title || ''; if (name === 'owner') { typing.text = ''; gift.link = ''; }
+  if (name === 'camera' || name === 'court' || name === 'animations' || name === 'shop') { reset(); demo.clip = ''; }
   screen = name;
   beep(440, 0.05);
 }
@@ -496,29 +533,32 @@ const option = (key, label) => ({ label, value: () => cfg[key], act: by => chang
 const opens = (label, name) => ({ label, opens: name, act: () => openMenu(name) });
 const slider = (key, label) => ({ label, key, value: () => key === 'weight' ? `${build.weight} lb` : key === 'height' || key === 'wing' ? feet(build[key]) : build[key],
   act: by => setBuild(key, build[key] + by) });
+const CLIPS = { jumper: 1, dribble: 1, move: 1, stepback: 1, dunk: 1 };
 const clip = (key, label) => ({ label, anim: key, value: () => key === 'landing' ? LANDINGS.find(l => l.id === landing).name : cfg[key], act: () => openShelf(key) });
+const shelfRow = (key, label) => ({ label, value: () => cfg[key], act: () => openShelf(key) });
 const goBack = () => welcome ? (screen === 'face' ? openMenu('name') : 0) : screen === 'create' ? lastStop() : openMenu(MENUS[screen].back || 'main');
 const BACK = { label: 'Back', act: goBack };
 const MENUS = {
   main: { title: 'CHROMEBOOK HOOPS', rows: [
     { ...opens('Play', 'play'), icon: 'ball', about: 'Quick Matchmaking, Practice' },
     { ...opens('My Player', 'player'), icon: 'jersey', about: 'Builds, upgrades, badges, outfit, face' },
-    { ...opens('Animation Store', 'style'), icon: 'bolt', about: 'Jump shots, dribbles, dunks, emotes' },
+    { ...opens('Store', 'style'), icon: 'bolt', about: 'Clothes, tattoos, meters, green effects, jump shots' },
     { ...opens('Rep', 'rep'), icon: 'crown', about: () => `${rankName()}.  Rewards and floor effects` },
     { ...opens('Tutorial', 'tutorial'), icon: 'book', about: 'Learn every move, controller and keyboard' },
     { ...opens('Settings', 'settings'), icon: 'gear', about: 'Camera, controller, sound, help' },
   ] },
-  play: { title: 'PLAY', rows: [{ label: 'Quick Matchmaking', act: findMatch }, { label: 'Practice', act: () => startGame('practice') }, BACK] },
+  play: { title: 'PLAY', rows: [{ label: 'Quick Matchmaking', act: findMatch }, { label: 'Practice', act: () => startGame('practice') }, { ...opens('Court', 'court'), get note() { return cfg.court; } }, BACK] },
   tutorial: { title: 'TUTORIAL', get rows() { return [
     { label: 'Start from the top', note: learnedAll() ? '\u2713' : `${coach.learned.length} / ${LESSONS.length}`, ready: learnedAll(), act: () => startTutorial() },
     ...Object.keys(PARTS).map(k => ({ label: PARTS[k], note: learnedAll(k) ? '\u2713' : '', ready: true, act: () => startTutorial(k) })), opens('Move list', 'moves'), BACK]; } },
   moves: { title: 'MOVE LIST', back: 'tutorial', rows: [BACK], lines: [] },
   match: { title: 'MATCHMAKING', back: 'play', rows: [{ label: 'Cancel', act: goBack }] },
   player: { title: 'MY PLAYER', get rows() { return [opens('My Builds', 'builds'), opens('Upgrade Build', 'upgrade'), { ...opens('Badges', 'badges'), note: `${badgeCount()} / ${Object.keys(BADGES).length}` }, opens('Outfit', 'customize'), opens('Face', 'face'), { ...opens('Name', 'name'), note: profile.name }, BACK]; } },
-  badges: { title: 'BADGES', back: 'player', get rows() { return [...Object.keys(BADGES).map(n => ({ label: n, note: TIERS[badge(n)] || 'LOCKED', shade: TIER_COLORS[badge(n)], about: badgeNote(n), act: () => beep(140, 0.1, 'sawtooth') })), BACK]; } },
+  badges: { title: 'BADGES', back: 'player', get rows() { return [...Object.keys(BADGES).map(n => ({ label: n, badge: n, note: TIERS[badge(n)] || 'LOCKED', shade: TIER_COLORS[badge(n)], about: badgeNote(n), act: () => beep(140, 0.1, 'sawtooth') })), BACK]; } },
   name: { back: 'player', get title() { return welcome ? 'YOUR NAME' : 'NAME'; }, get rows() {
     return [{ label: 'Name', field: true, act: () => { if (cleanName(typing.text)) saveName(); } }, { label: 'Give me a random one', act: () => { typing.text = randomName(); } }, { label: welcome ? 'Next: make your face' : 'Save', act: saveName }, ...(welcome ? [] : [BACK])];
   } },
+  title: { title: 'LEGEND NAME', back: 'rep', rows: [{ label: 'Rank', field: true, act: () => saveTitle() }, { label: 'Save', act: () => saveTitle() }, { label: 'Use the normal Legend rank', act: () => { typing.text = ''; saveTitle(); } }, { label: 'Back', act: () => goBack() }] },
   owner: { title: 'GIVE REP', back: 'rep', get rows() {
     return [{ label: 'To', field: true, act: () => { picked = 1; } }, { label: 'Rank', value: () => RANKS[gift.rank].name, act: by => { gift.rank = 1 + (gift.rank - 1 + by + RANKS.length - 1) % (RANKS.length - 1); gift.link = ''; } },
       { label: gift.link ? 'Copied! Copy it again' : 'Make the gift link', act: makeGift }, BACK];
@@ -529,18 +569,25 @@ const MENUS = {
     return [
       { label: 'Category', value: () => PAGES[shelf], act: by => { shelf = (shelf + by + PAGES.length) % PAGES.length; } },
       ...Object.entries(GROUPS[PAGES[shelf]].keys).map(([k, name]) => ({ label: name, stat: k, value: () => build[k], act: by => { if (by > 0) upgrade(k); } })),
-      { label: !all ? 'Everything is maxed' : asking === 'max' ? 'Press again to max everything' : 'Max everything', cost: all, act: upgradeAll }, BACK,
+      { label: !all ? (atCap() && overall() < topOverall(build) ? `At your ${capOverall()} cap: grind badges` : 'Everything is maxed') : asking === 'max' ? 'Press again to confirm' : capOverall() < topOverall(build) ? `Upgrade to ${capOverall()}` : 'Max everything', cost: all, act: upgradeAll }, BACK,
     ];
   } },
-  style: { title: 'STORE', rows: [opens('Animations', 'animations'), opens('Emotes', 'emotes'), BACK] },
-  rep: { title: 'REP', get rows() { return [opens('Rep Rewards', 'rewards'), { label: 'Floor effect', value: () => floors().includes(rep.fx) ? rep.fx : 'None', act: by => { rep.fx = cycle(floors(), rep.fx, by); saveRep(); } }, ...(isOwner() ? [opens('Give rep to a player', 'owner')] : []), BACK]; } },
+  style: { title: 'STORE', rows: [opens('Clothes', 'clothes'), opens('Animations', 'animations'), shelfRow('meter', 'Shot meters'), shelfRow('greenfx', 'Green effects'), opens('Emotes', 'emotes'), BACK] },
+  clothes: { title: 'CLOTHES', back: 'style', rows: [shelfRow('hat', 'Hats'), shelfRow('shirt', 'Shirts'), shelfRow('pants', 'Pants'), shelfRow('shoes', 'Shoes'), shelfRow('neck', 'Chains'), shelfRow('sleeves', 'Leg sleeves'), shelfRow('tattoos', 'Tattoos'), BACK] },
+  closet: {
+    get back() { return WEAR.includes(shopKey) ? 'clothes' : 'style'; },
+    get title() { return { hat: 'HATS', neck: 'CHAINS', shirt: 'SHIRTS', pants: 'PANTS', sleeves: 'LEG SLEEVES', shoes: 'SHOES', tattoos: 'TATTOOS', meter: 'SHOT METERS', greenfx: 'GREEN EFFECTS' }[shopKey]; },
+    get rows() { return [...Object.entries(PRICES[shopKey]).sort((a, b) => a[1] - b[1]).map(([name, price]) => ({ label: name === 'None' && shopKey === 'shirt' ? 'Shirtless' : name, item: name, price, act: () => buyOrEquip(name) })), BACK]; },
+  },
+  court: { title: 'COURTS', back: 'play', rows: [option('court', 'Court'), { label: 'Play here', act: () => startGame('play') }, BACK] },
+  rep: { title: 'REP', get rows() { return [opens('Rep Rewards', 'rewards'), { label: 'Floor effect', value: () => floors().includes(rep.fx) ? rep.fx : 'None', act: by => { rep.fx = cycle(floors(), rep.fx, by); saveRep(); } }, ...(isOwner() ? [{ ...opens('Legend name', 'title'), note: profile.title || 'Legend' }, opens('Give rep to a player', 'owner')] : []), BACK]; } },
   rewards: { title: 'REP REWARDS', back: 'rep', get rows() {
     return [...RANKS.map(q => ({ label: q.name, tint: q.color, note: rep.claimed.includes(q.name) ? 'CLAIMED' : rep.points >= q.at ? 'CLAIM' : `${coins(q.at)} REP`, ready: rep.points >= q.at && !rep.claimed.includes(q.name), about: `${coins(q.coins)} coins${q.gift ? ` and the ${q.gift}` : ''}`, act: () => claim(q) })), BACK];
   } },
   customize: { title: 'OUTFIT', back: 'player', rows: [
     { label: 'Outfit', value: outfitName, act: changeOutfit },
     option('hat', 'Hat'), option('neck', 'Neck'), option('shirt', 'Shirt'), option('pants', 'Pants'), option('sleeves', 'Leg sleeves'),
-    option('shoes', 'Shoes'), option('tattoos', 'Tattoos'), BACK,
+    option('shoes', 'Shoes'), option('tattoos', 'Tattoos'), opens('Get more clothes', 'clothes'), BACK,
   ] },
   face: { get title() { return welcome ? 'YOUR FACE' : 'FACE'; }, back: 'player', get rows() { return [
     { label: 'Face preset', value: faceName, act: changeFace },
@@ -585,7 +632,7 @@ const MENUS = {
   help: { title: 'HELP', back: 'settings', rows: [BACK], lines: [
     ['Arrows', 'Move in any direction'], ['Space', 'Jump'], ['S', 'Hold, then let go in the green to shoot'], ['S', 'While driving: layup, or dunk if you hold Shift to sprint'],
     ['A', 'Step back'], ['D', 'Hold it and tap an arrow: dribble moves.  Tap it alone: your equipped move'], ['T', 'Takeover, when the meter is full'], ['L', 'Change your emote during a game'], ['C', 'Change the camera during a game'], ['Esc', 'Main menu'],
-    ['Play', 'Solo court for now. Rep and coins will come from online games'], ['Practice', 'No score, and the ball comes right back'],
+    ['Play', 'Solo court: grind badges here. Rep and coins will come from online games'], ['Practice', 'No score, and the ball comes right back'],
   ] },
   emotes: { title: 'EMOTES', back: 'style', rows: [
     ...LANDINGS.map(l => ({ label: l.name, id: l.id, act: () => setLanding(l.id) })), BACK,
@@ -610,8 +657,9 @@ function saveName() {
   profile.name = name; keep('hoops-profile', profile); beep(880, 0.1);
   openMenu(welcome ? 'face' : 'player');
 }
+function saveTitle() { if (!isOwner()) return; profile.title = cleanName(typing.text); keep('hoops-profile', profile); beep(880, 0.1); openMenu('rep'); }
 function endWelcome() {
-  welcome = false; openMenu('main'); notify(`Welcome, ${profile.name}! You have ${coins(wallet.coins)} coins. Create a build in My Player`, '#7dffa8', 7);
+  welcome = false; openMenu('main'); notify(`Welcome, ${profile.name}! You have ${coins(wallet.coins)} coins. Create a build in My Player, get clothes in the Store`, '#7dffa8', 7);
   if (gift.waiting) openGift(gift.waiting);
 }
 const notice = { text: '', color: '#fff', until: 0 };
@@ -655,12 +703,19 @@ async function openGift(code) {
 async function becomeOwner(d) {                  // from the private owner link
   try {
     const test = bytesOf('owner'); if (!await signedByOwner(await crypto.subtle.sign(SIGNING, await ownerKey(d), test), test)) throw 0;
-    if (!isOwner()) {                            // the owner keeps what they had before, or gets it here
-      const old = kept('hoops-old') || {};
-      keep('hoops-wallet', old['hoops-wallet'] || { coins: 9000000, owned: {} }); keep('hoops-rep', old['hoops-rep'] || { points: LEGEND.at, claimed: [], fx: 'Legend' });
-      if (old['hoops-builds']) keep('hoops-builds', old['hoops-builds']);
-      keep('hoops-old'); keep('hoops-profile', { ...profile, name: 'Glorals' }); keep('hoops-owner', d);
+    // the owner gets back everything set aside, and never less than this. Safe to open again
+    const had = isOwner(), old = kept('hoops-old') || {}, was = old['hoops-wallet'] || {}, wasRep = old['hoops-rep'] || {}, list = b => b && Array.isArray(b.list) ? b.list : [];
+    const owned = { ...wallet.owned }; for (const k in was.owned || {}) owned[k] = [...new Set([...(owned[k] || []), ...was.owned[k]])];
+    keep('hoops-wallet', { coins: Math.max(OWNER_COINS, was.coins || 0, wallet.coins), owned });
+    keep('hoops-rep', { points: Math.max(LEGEND.at, wasRep.points || 0, rep.points), claimed: [...new Set([...(wasRep.claimed || []), ...rep.claimed])], fx: (had && rep.fx) || wasRep.fx || 'Legend' });
+    const all = [...list(old['hoops-builds']), ...list(kept('hoops-builds'))].filter((b, i, a) => a.findIndex(c => JSON.stringify(c) === JSON.stringify(b)) === i).slice(0, MAX_BUILDS);
+    if (all.length) keep('hoops-builds', { list: all, using: Math.min(all.length - 1, Math.max(0, (old['hoops-builds'] || kept('hoops-builds') || {}).using || 0)) });
+    if (!had) {
+      keep('hoops-profile', { ...profile, name: 'Glorals' });
+      const look = kept('hoops-old-look') || OUTFITS['Basketball Godz'];
+      keep('hoops-settings', { ...cfg, ...Object.fromEntries(Object.entries(look).filter(([, v]) => v)) });
     }
+    keep('hoops-owner', d); keep('hoops-old'); keep('hoops-old-look');
     location.reload();
   } catch { notify('That owner link doesn\'t work', '#ff8a8a'); }
 }
@@ -683,7 +738,7 @@ function menuKey(code) {
 }
 const MENU_BOX = { x: 60, w: 430 };
 // Each group has its own color
-const GROUP_COLORS = { play: ['#3ddc74', 'play match'], player: ['#ffb03a', 'player builds upgrade badges customize face name create'], style: ['#5cc8ff', 'style animations shop emotes'], rep: ['#ffd24a', 'rep rewards owner'], tutorial: ['#ff7eb6', 'tutorial moves'], settings: ['#b9a8ff', 'settings camera controls help'] };
+const GROUP_COLORS = { play: ['#3ddc74', 'play match court'], player: ['#ffb03a', 'player builds upgrade badges customize face name create'], style: ['#5cc8ff', 'style animations shop emotes clothes closet'], rep: ['#ffd24a', 'rep rewards owner title'], tutorial: ['#ff7eb6', 'tutorial moves'], settings: ['#b9a8ff', 'settings camera controls help'] };
 const groupOf = name => Object.keys(GROUP_COLORS).find(g => GROUP_COLORS[g][1].split(' ').includes(name));
 const accent = (row = {}) => (GROUP_COLORS[groupOf(screen === 'main' ? row.opens : screen)] || ['#3ddc74'])[0];
 const slant = (x, y, w, h, lean = h * 0.22) => { ctx.beginPath(); ctx.moveTo(x + lean, y); ctx.lineTo(x + w, y); ctx.lineTo(x + w - lean, y + h); ctx.lineTo(x, y + h); ctx.closePath(); };
@@ -746,7 +801,7 @@ const missScale = () => 130 + toHoop().far * 0.2;
 function shoot() {
   let error = meterValue() - PERFECT;
   const green = error >= -greenZone()[0] && error <= greenZone()[1];
-  if (green) popBadge(shotBadge());
+  if (green) { popBadge(shotBadge()); grindUp(player.sinceMove < 1 ? 'Shifty Shooter' : isThree() && toHoop().far > COURT.arc + 70 ? 'Limitless Range' : 'Set Shot Specialist'); }
   player.result = {
     text: green ? 'GREEN!' : ((error < 0 ? -error - greenZone()[0] : error - greenZone()[1]) > 0.12 ? 'Very ' : 'Slightly ') + (error < 0 ? 'Early' : 'Late'),
     color: green ? '#3ddc74' : '#ffb03a', value: meterValue(), life: 0.8,
@@ -854,20 +909,32 @@ const PRICES = {
   stepback: { Basic: 1000, 'Side Step': 1800, 'Spin Back': 2400, 'James Harden': 3500 },
   dunk: { 'One Hand': 1000, 'Two Hand': 1200, Tomahawk: 2200, Windmill: 3000, '360': 3800, 'Between the Legs': 4500 },
   landing: { none: 1000, 'guns out': 2500, windmill: 2500 },
+  hat: { None: 0, Headband: 800, 'Black Headband': 800, 'White Headband': 800, 'Red Headband': 800, Beanie: 1500, Durag: 1500, Snapback: 2000, 'Backwards Cap': 2000, 'Bucket Hat': 2200, 'Camo Cap': 3000, 'Neon Visor': 3000, 'Top Dog Ears': 6000, 'Gold Crown': 15000, 'Godz Pharaoh': 25000 },
+  neck: { None: 0, 'Dog Tags': 2000, 'Gold Chain': 6000, 'Pharaoh Collar': 15000 },
+  shirt: { 'Grey Tee': 0, None: 500, 'White Tee': 600, 'Black Tee': 600, 'Black Tank': 900, 'Red Hoodie': 2500, 'Black Hoodie': 2500, 'Blue 23': 3000, 'Boot Camp Bomber': 7000, '90s Windbreaker': 7000, 'Top Dog Jersey': 8000, 'Gold Rush Jersey': 12000 },
+  pants: { 'Black Sweatpants': 0, 'Grey Sweatpants': 800, 'Blue Shorts': 1000, 'Black Shorts': 1000, 'Blue Jeans': 2000, 'Black Jeans': 2000, 'Camo Cargos': 5000, '90s Track Pants': 5000, 'Top Dog Shorts': 6000, 'Just Don Shorts': 9000, 'Gold Rush Shorts': 10000, 'Godz Pants': 20000 },
+  sleeves: { None: 0, 'Black (One)': 700, 'White (One)': 700, 'Black (Both)': 1200, 'White (Both)': 1200, 'Gold (One)': 4000, 'Gold (Both)': 7000 },
+  shoes: { 'White Sneakers': 0, 'Red & White': 2500, 'Royal Blue': 2500, 'All Black': 2500, Volt: 3000, 'Combat Boots': 4000, '90s Runners': 4500, 'Black & Red': 6000, 'Gold Sneakers': 12000, 'Gold Loafers': 20000 },
+  tattoos: { None: 0, 'Rose Tats': 8000, 'Spread of Darkness': 12000, 'Half Rose Half Black': 15000, Blackout: 20000 },
+  meter: { Funnel: 0, Bar: 1500, Ring: 2500, Arrow: 2500, Ball: 3500 },
+  greenfx: { Goat: 0, Lightning: 3000, Flames: 3000, Splash: 3500, Roses: 4000, Money: 5000, 'Top Dog': 6000 },
 };
 const wallet = { coins: START_COINS, owned: {} };
 try { const saved = JSON.parse(localStorage.getItem('hoops-wallet')); if (saved && Number.isFinite(saved.coins) && saved.owned) Object.assign(wallet, saved); } catch {}
 for (const key in PRICES) {                      // the first of each kind, and whatever was already in use, is yours
   const have = wallet.owned[key] = Array.isArray(wallet.owned[key]) ? wallet.owned[key] : [];
-  for (const name of key === 'landing' ? LANDINGS.map(l => l.id) : [CHOICES[key][0], cfg[key]]) if (!have.includes(name)) have.push(name);
+  for (const name of key === 'landing' ? LANDINGS.map(l => l.id) : [CHOICES[key][0], ...(WEAR.includes(key) || key === 'meter' || key === 'greenfx' ? [] : [cfg[key]])]) if (!have.includes(name)) have.push(name);
 }
+if (!isOwner() && savedLook && !kept('hoops-old-look') && !kept('hoops-wear')) keep('hoops-old-look', savedLook);      // from before clothes were bought: kept for the owner
+keep('hoops-wear', 1);
 if (!wallet.owned.dribble.includes('My Dribble')) {        // once: your own dribble is free and goes on right away
   wallet.owned.dribble.push('My Dribble'); cfg.dribble = 'My Dribble'; change('hat', 0);
 }
 const saveWallet = () => { try { localStorage.setItem('hoops-wallet', JSON.stringify(wallet)); } catch {} };
 saveWallet();
-const owns = (key, name) => wallet.owned[key].includes(name), inUse = key => key === 'landing' ? landing : cfg[key];
+const owns = (key, name) => isOwner() || wallet.owned[key].includes(name), inUse = key => key === 'landing' ? landing : cfg[key];
 const coins = n => n.toLocaleString('en-US');
+for (const key of [...WEAR, 'meter', 'greenfx']) if (!owns(key, cfg[key])) cfg[key] = CHOICES[key][0];
 
 // What your build needs before a game will use it, the way 2K locks animations
 const NEEDS = {
@@ -884,6 +951,7 @@ function missing(key, name = cfg[key]) {         // '' when the build can use it
 }
 let quiet = false;                               // true while the store acts out a clip
 let shopKey = 'jumper', asking = '';             // which shelf is open, and the item waiting for a yes
+const viewing = () => screen === 'camera' || screen === 'court';
 const inStore = () => state === 'menu' && (screen === 'animations' || screen === 'shop');
 function tryOn() {                               // the clip being previewed
   if (!inStore()) return null;
@@ -891,7 +959,8 @@ function tryOn() {                               // the clip being previewed
   return { key, name: row.item || inUse(key) };
 }
 const equipped = key => { const t = tryOn(); return t && t.key === key ? t.name : !missing(key) ? cfg[key] : CHOICES[key][0]; };
-function openShelf(key) { shopKey = key; openMenu('shop'); picked = Math.max(0, MENUS.shop.rows.findIndex(m => m.item === inUse(key))); }
+const animShelf = key => key === 'landing' || !!CLIPS[key];
+function openShelf(key) { shopKey = key; const to = animShelf(key) ? 'shop' : 'closet'; openMenu(to); picked = Math.max(0, MENUS[to].rows.findIndex(m => m.item === inUse(key))); }
 function buyOrEquip(name) {
   const key = shopKey, price = PRICES[key][name];
   if (missing(key, name)) { asking = ''; return beep(140, 0.15, 'sawtooth'); }
@@ -925,6 +994,7 @@ function dribbleMove(name = equipped('move'), boost = false, soft = 1, chain = f
   const size = Math.hypot(x, z) || 1, far = kind.far * (0.7 + build.handles * 0.0036) * (hot('Playmaker') ? 1.3 : 1) * (boost ? 1.25 : 1) * soft * (hard > 0.05 ? 1.12 : 1) * (p.sinceMove < 0.25 ? 1 + 0.05 * badge('Handles for Days') : 1);
   const s = Math.sin(p.yaw), c = Math.cos(p.yaw), k = tall(), bx = (ball.x - p.x) / k, bz = (ball.z - p.z) / k;
   p.move = { ...kind, name, t: 0, from, to, far, x: x / size, z: z / size, side: (x * rx + z * rz) * to / size * far, soft, vx: p.vx, vz: p.vz, start: [bx * s + bz * c, (p.y - ball.y) / k, bz * s - bx * c] };
+  if (p.sinceMove < 0.25) grindUp('Handles for Days');
   p.emote = 0; p.hang = 0;
   beep(300, 0.05, 'triangle');
 }
@@ -1045,7 +1115,7 @@ function layItUp() {                             // let it go softly; an open la
   const d = player.dunk;
   shots++;
   ball.held = false; ball.live = true; ball.below = false; ball.green = false; ball.sure = Math.random() < 0.64 + build.layup * 0.004 + 0.03 * (d.part ? badge('Float Game') : d.euro || d.reverse ? badge('Layup Mixmaster') : 0);
-  if (ball.sure && (d.part || d.euro || d.reverse)) popBadge(d.part ? 'Float Game' : 'Layup Mixmaster');
+  if (ball.sure && (d.part || d.euro || d.reverse)) { const name = d.part ? 'Float Game' : 'Layup Mixmaster'; popBadge(name); grindUp(name); }
   ball.points = 2; ball.cooldown = 0.6; ball.call = `${d.name.toUpperCase()}! +2`;
   const apex = Math.min(ball.y, RIM.y) - (d.part ? 60 : 26), up = Math.sqrt(2 * (ball.y - apex) / BALL_GRAVITY), down = Math.sqrt(2 * (RIM.y - apex) / BALL_GRAVITY);
   ball.vy = -BALL_GRAVITY * up; ball.vx = (HOOP_X - ball.x) / (up + down); ball.vz = -ball.z / (up + down);
@@ -1396,9 +1466,11 @@ try {
 const saveRep = () => { try { localStorage.setItem('hoops-rep', JSON.stringify(rep)); } catch {} };
 const rank = () => RANKS.filter(r => rep.points >= r.at).pop();
 const legendLevel = () => Math.max(0, Math.floor((rep.points - LEGEND.at) / LEVEL));
-const rankName = () => rank().name + (legendLevel() ? ` ${legendLevel() + 1}` : '');
-const floors = () => ['None', ...RANKS.filter(r => r.fx && rep.points >= r.at).map(r => r.fx)];
-const floorFx = () => floors().includes(rep.fx) && rep.fx !== 'None' ? RANKS.find(r => r.fx === rep.fx) : null;
+const rankLevel = () => { const q = rank(), next = RANKS[RANKS.indexOf(q) + 1]; return next ? 1 + Math.min(4, Math.floor(5 * (rep.points - q.at) / (next.at - q.at))) : legendLevel() + 1; };      // Rookie 1 to Rookie 5, then Pro 1...
+const rankName = () => isOwner() && profile.title ? profile.title : `${rank().name} ${rankLevel()}`;      // the owner's Legend rank can have its own name
+const LOGO = 'Legend Logo', logoOn = () => isOwner() && rep.fx === LOGO;
+const floors = () => [...(isOwner() ? [LOGO] : []), 'None', ...RANKS.filter(r => r.fx && rep.points >= r.at).map(r => r.fx)];
+const floorFx = () => floors().includes(rep.fx) && rep.fx !== 'None' ? (logoOn() ? LEGEND : RANKS.find(r => r.fx === rep.fx)) : null;
 const flash = { rep: 0, coins: 0, life: 0 };
 const paying = () => false;                      // shooting around alone pays nothing. Turn on when matchmaking finds real opponents
 function earn(points, extra = 0) {               // a bucket in a real game pays rep and coins
@@ -1420,7 +1492,15 @@ function claim(r) {
 // Each point costs a bit more than the last one, whichever stat it goes to: 60 to 85 overall is just under 40,000, then it climbs fast
 const pointCost = n => n < 534 ? Math.round(20 + n * 0.2) : Math.round(130 + (n - 534) * 8);
 const upgradeCost = () => pointCost(pointsUsed() - 450);
-const maxCost = () => { let sum = 0; if (build.top) for (let n = pointsUsed() - 450, end = RATING_KEYS.reduce((t, k) => t + Math.max(build[k], build.top[k]), 0) - 450; n < end; n++) sum += pointCost(n); return sum; };
+const atCap = () => pointsUsed() >= capPoints();
+function maxPlan() {                             // every rating as far toward its max as your cap allows
+  const gaps = RATING_KEYS.map(k => Math.max(0, build.top[k] - build[k])), gap = gaps.reduce((a, b) => a + b, 0), room = Math.max(0, Math.min(gap, capPoints() - pointsUsed()));
+  const add = gaps.map(g => gap ? Math.floor(g * room / gap) : 0); let left = room - add.reduce((a, b) => a + b, 0);
+  for (let i = 0; left > 0; i = (i + 1) % gaps.length) if (add[i] < gaps[i]) { add[i]++; left--; }
+  return Object.fromEntries(RATING_KEYS.map((k, i) => [k, build[k] + add[i]]));
+}
+const maxCost = () => { let sum = 0; if (build.top) for (let n = pointsUsed() - 450, end = RATING_KEYS.reduce((plan => (t, k) => t + plan[k])(maxPlan()), 0) - 450; n < end; n++) sum += pointCost(n); return sum; };
+const capNote = () => `Capped at ${capOverall()}. Grind badges in Play: ${LEVELS_PER_POINT} badge levels = +1 overall`;
 const topOverall = b => b.top ? as({ ...b, ...b.top }, overall) : as(b, overall);
 let shelf = 0;                                   // which group of ratings is showing
 function pay(price) {
@@ -1428,15 +1508,18 @@ function pay(price) {
   wallet.coins -= price; saveWallet(); return true;
 }
 function upgrade(k) {
-  if (!build.top || build[k] >= build.top[k] || !pay(upgradeCost())) return;
+  if (!build.top || build[k] >= build.top[k]) return;
+  if (atCap()) { notify(capNote(), '#ffd24a', 5); return beep(140, 0.15, 'sawtooth'); }
+  if (!pay(upgradeCost())) return;
   build[k]++; builds[using] = { ...build }; saveBuild(); beep(620 + build[k] * 4, 0.05);
 }
 function upgradeAll() {
   const price = maxCost();
   if (price && price <= wallet.coins && asking !== 'max') { asking = 'max'; return beep(440, 0.05); }
   asking = '';
+  if (!price && atCap() && capOverall() < 99) notify(capNote(), '#ffd24a', 5);
   if (!pay(price)) return;
-  Object.assign(build, build.top); builds[using] = { ...build }; saveBuild(); beep(990, 0.1); setTimeout(() => beep(1320, 0.3), 90);
+  Object.assign(build, maxPlan()); builds[using] = { ...build }; saveBuild(); beep(990, 0.1); setTimeout(() => beep(1320, 0.3), 90);
 }
 
 // ---------- Under your feet: the rep floor reacts to what you do, and takeover burns on top of it ----------
@@ -1459,7 +1542,26 @@ function stepAura(dt) {
   flash.life = Math.max(0, flash.life - dt);
 }
 const beam = (hex, k) => mat(shade(hex, Math.round(clamp(k, 0, 1) * 16) / 16), 0, 5);          // adds light on top of what's there
+const LOGO_ART = [776, 8, 240];                  // its spot in the logo picture
+let logoArt = null;
+function legendLogo() {                          // black and gold medallion: crown, name, stars
+  if (logoArt) return logoArt;
+  const c = document.createElement('canvas'); c.width = c.height = 480; const a = c.getContext('2d'), gold = a.createLinearGradient(0, 40, 0, 440);
+  gold.addColorStop(0, '#fff0a8'); gold.addColorStop(0.5, '#ffc93a'); gold.addColorStop(1, '#c8860f'); a.translate(240, 240);
+  a.fillStyle = gold; a.beginPath(); a.arc(0, 0, 236, 0, 7); a.fill(); a.fillStyle = '#120b22'; a.beginPath(); a.arc(0, 0, 218, 0, 7); a.fill();
+  a.strokeStyle = '#b06bff'; a.lineWidth = 6; a.beginPath(); a.arc(0, 0, 200, 0, 7); a.stroke();
+  a.fillStyle = gold; a.beginPath(); [[-92, -52], [-108, -146], [-54, -102], [0, -178], [54, -102], [108, -146], [92, -52]].forEach(([x, y]) => a.lineTo(x, y)); a.closePath(); a.fill(); a.fillRect(-92, -44, 184, 15);
+  for (const [x, y] of [[-108, -150], [0, -184], [108, -150]]) { a.beginPath(); a.arc(x, y, 11, 0, 7); a.fill(); }
+  a.textAlign = 'center'; a.lineJoin = 'round'; a.font = 'italic 800 142px Hoops, sans-serif'; a.strokeStyle = '#6b2fd0'; a.lineWidth = 14; a.strokeText('LEGEND', -4, 90, 372); a.fillText('LEGEND', -4, 90, 372);
+  for (const [x, size] of [[-62, 20], [0, 30], [62, 20]]) { a.beginPath(); for (let i = 0; i < 10; i++) { const q = i * Math.PI / 5 - Math.PI / 2, d = i % 2 ? size * 0.42 : size; a.lineTo(x + Math.cos(q) * d, 145 + Math.sin(q) * d); } a.fill(); }
+  if (fontReady) logoArt = c;
+  return c;
+}
 function buildFloor() {
+  if (logoOn()) {                                  // lies flat under his feet, turned so you can always read it
+    const s = Math.sin(cam.phi), c = Math.cos(cam.phi), size = 88 * tall(), [lx, ly, lw] = LOGO_ART, at = (r, b) => [player.x + (r * c - b * s) * size, 1.1, player.z + (r * s + b * c) * size], uv = (a, b) => [(lx + 1 + (lw - 2) * a) / 1024, (ly + 1 + (lw - 2) * b) / 1024];
+    quad(at(-1, -1), at(1, -1), at(1, 1), at(-1, 1), glow('#ffffff'), [uv(0, 0), uv(1, 0), uv(1, 1), uv(0, 1)]);
+  }
   const p = player, t = performance.now() / 1000, style = floorFx(), hot2 = take.left > 0, k = tall(), up = FLOOR - p.y, near = clamp(1 - up / 170, 0.25, 1);
   const ring = (r, wide, color, bright, h = 1.2, x = p.x, z = p.z, from = 0, to = 1) => surface(3, 45, false, (i, j) => { const a = (from + (to - from) * j / 44) * Math.PI * 2, q = Math.max(0, r + (i - 1) * wide); return [x + Math.cos(a) * q, h, z + Math.sin(a) * q]; }, i => beam(color, i === 1 ? bright : 0));
   const disc = (r, color, bright, h = 1) => surface(4, 36, true, (i, j) => { const a = j / 18 * Math.PI; return [p.x + Math.cos(a) * r * i / 3, h, p.z + Math.sin(a) * r * i / 3]; }, i => beam(color, bright * [1, 0.62, 0.25, 0][i]));
@@ -1469,8 +1571,8 @@ function buildFloor() {
   if (style) {
     const c = style.color, heat = aura.heat, beat = 0.5 + 0.5 * Math.sin(t * (2.2 + heat * 7)), level = RANKS.indexOf(style);
     // the ring closes in with your shot meter and turns green when it's time to let go
-    const v = p.charging ? meterValue() : 0, ready = p.charging && v >= PERFECT - greenZone()[0] && v <= PERFECT + greenZone()[1], main = ready ? '#3ddc74' : c, size = (46 + heat * 12 + beat * 2) * k * (p.charging ? 1.25 - 0.4 * Math.min(1, v / PERFECT) : 1);
-    disc(size * 1.15, main, (0.28 + heat * 0.35) * near); ring(size, 5, main, (0.8 + heat * 0.2) * near);
+    const v = p.charging ? meterValue() : 0, ready = p.charging && v >= PERFECT - greenZone()[0] && v <= PERFECT + greenZone()[1], main = ready ? '#3ddc74' : c, size = ((logoOn() ? 90 : 46) + heat * 12 + beat * 2) * k * (p.charging ? 1.25 - 0.4 * Math.min(1, v / PERFECT) : 1);
+    if (!logoOn()) disc(size * 1.15, main, (0.28 + heat * 0.35) * near); ring(size, 5, main, (0.8 + heat * 0.2) * near);
     if (level >= 2) for (const e of [0, 1, 2]) ring(size + 9, 3, main, 0.7 * near, 1.3, p.x, p.z, -aura.spin * 0.12 + e / 3, -aura.spin * 0.12 + e / 3 + 0.2);
     if (level === 2) spikes(5, size * 0.2, size * 0.75, 0.3, main, 0.6 * near, aura.spin * 0.5);                            // star
     if (level === 3) spikes(8, size + 4, 12 + heat * 22, 0.13, main, 0.8 * near, aura.spin);
@@ -1478,7 +1580,7 @@ function buildFloor() {
     if (level === 5) {                             // Legend: gold crown points, violet points between them, orbiting sparks
       spikes(8, size + 3, 20 + heat * 30 + beat * 4, 0.2, main, near, aura.spin * 0.7);
       spikes(8, size + 1, 13 + heat * 20, 0.12, ready ? main : '#b06bff', near, aura.spin * 0.7 + Math.PI / 8);
-      ring(size * 0.66, 2.5, ready ? main : '#ffffff', (0.35 + heat * 0.6) * near);
+      if (!logoOn()) ring(size * 0.66, 2.5, ready ? main : '#ffffff', (0.35 + heat * 0.6) * near);
       for (let i = 0; i < 6; i++) { const a = -aura.spin * 1.3 + i * Math.PI / 3, r = size + 26 + heat * 24; ring(1.5, 4.5, i % 2 ? '#b06bff' : main, near, 1.6, p.x + Math.cos(a) * r, p.z + Math.sin(a) * r); }
     }
   }
@@ -1516,7 +1618,7 @@ function canDunk() {
   return ball.held && player.y < FLOOR - 95 + (tall() - 1) * 150 && toHoop().far < 31 + dunkRange() + 10 * badge('Rise Up') && player.x < RIM.right;
 }
 function dunk() {
-  shots++;
+  shots++; grindUp('Rise Up');
   player.charging = false; player.armsUp = 0.4; faceHoop(); player.emoteNext = false; ball.green = false;
   ball.held = false; ball.live = true; ball.points = 2; ball.cooldown = 0.5; ball.sure = false; ball.call = '';
   ball.x = HOOP_X; ball.z = 0; ball.y = RIM.y + 2; ball.vx = ball.vz = 0; ball.vy = 500;
@@ -1786,6 +1888,7 @@ function step(dt) {
   let [mx, mz, hard] = steer();
   const moving = hard > 0.05;
   let pace = runSpeed() * (p.sinceMove < 0.6 ? 1 + 0.05 * badge('Lightning Launch') : 1) * (p.charging ? 0.55 : sprinting() ? 1.28 : 1);
+  if (p.sinceMove > 0.3 && p.sinceMove < 0.6 && moving && sprinting() && ball.held) grindUp('Lightning Launch');
   const flexAge = landing === 'guns out' && p.emote > 0 ? EMOTE_TIME - p.emote : 0;
   if (flexAge > TURN_START + TURN_TIME / 2) {              // turn away from the hoop and show it to the camera...
     p.face = -hoopSide();
@@ -1853,6 +1956,7 @@ function settle(dt) {                            // the ball, the messages and t
     }
     if (!ball.live && !ball.cooldown && Math.hypot(ball.x - p.x, ball.z - p.z) < (30 + build.rebound * 0.2) * (hot('Glass Cleaner') ? 2.2 : 1) * (1 + 0.14 * badge('Rebound Chaser')) &&
         ball.y > p.y - 170 * tall() && ball.y < p.y + 5) {
+      grindUp('Rebound Chaser');
       ball.held = true; ball.green = false;
     }
   }
@@ -1882,13 +1986,13 @@ function text(str, x, y, size, color = '#fff', align = 'center') {
 
 function drawCourt() {
   const sky = ctx.createLinearGradient(0, 0, 0, FLOOR);
-  sky.addColorStop(0, '#1a1733'); sky.addColorStop(1, VOID);
+  sky.addColorStop(0, venue().sky[0]); sky.addColorStop(1, venue().sky[1]);
   ctx.fillStyle = sky; ctx.fillRect(0, 0, W, FLOOR);
   const deep = COURT.half * FLAT_DEPTH, arc = [];
-  ctx.fillStyle = '#b8623c'; ctx.fillRect(0, FLOOR - deep, W, H);
+  ctx.fillStyle = `rgb(${venue().wood.slice(0, 3)})`; ctx.fillRect(0, FLOOR - deep, W, H);
   for (let a = -1; a <= 1.001; a += 0.05) { const t = a * Math.asin(COURT.corner / COURT.arc); arc.push([HOOP_X - Math.cos(t) * COURT.arc, FLOOR + Math.sin(t) * COURT.arc * FLAT_DEPTH]); }
   arc.unshift([COURT.base, arc[0][1]]); arc.push([COURT.base, arc[arc.length - 1][1]]);
-  ctx.fillStyle = '#a45434'; ctx.beginPath(); arc.forEach(([x, y]) => ctx.lineTo(x, y)); ctx.fill();
+  ctx.fillStyle = venue().inside; ctx.beginPath(); arc.forEach(([x, y]) => ctx.lineTo(x, y)); ctx.fill();
   line('#fff', 3, ...arc);
   text('3 POINTS', 190, 525, 22, '#ffffff99');
   text('2 POINTS', 640, 525, 22, '#ffffff99');
@@ -1922,6 +2026,33 @@ function hatCloth(x, top, points) {
   ctx.strokeStyle = '#2f6f9f'; ctx.lineWidth = 1.2; ctx.stroke(); ctx.restore();
 }
 
+// What each piece looks like. sleeve: how far down the arm (1 = wrist). band: a stripe of color around the chest [color, from, to]
+const SHIRTS = {
+  'Grey Tee': { color: '#8b9099', sleeve: 0.62 }, 'White Tee': { color: '#eef0f3', sleeve: 0.62 }, 'Black Tee': { color: '#17171b', sleeve: 0.62 }, 'Black Tank': { color: '#17171b' },
+  'Red Hoodie': { color: '#a81522', sleeve: 1, hood: true }, 'Black Hoodie': { color: '#1b1b20', sleeve: 1, hood: true }, 'Blue 23': { color: '#2f62ff', print: '23' },
+  'Boot Camp Bomber': { color: '#59633a', sleeve: 1, camo: true, cuff: '#23271a', print: 'CAMP', ink: '#f2e6b8' },
+  '90s Windbreaker': { color: '#12a5a0', sleeve: 1, band: ['#ff3fa4', 27, 40], cuff: '#ffd23f', print: '90s', ink: '#ffee58' },
+  'Top Dog Jersey': { color: '#7a1022', print: 'DOG', ink: '#ffd24a', band: ['#111114', -9, 5] },
+  'Gold Rush Jersey': { color: '#d9a01e', gloss: 0.5, print: 'GOLD', ink: '#3a1f05', band: ['#4a2a08', -9, 5] },
+};
+const PANTS = {                                  // long ones have legs to the ankle; trim: [hem or cuff, waist]
+  'Black Sweatpants': { color: '#1c1c21', long: true, trim: ['#131317', '#131317'] }, 'Grey Sweatpants': { color: '#8b9099', long: true, trim: ['#777c85', '#777c85'] },
+  'Blue Jeans': { color: '#35557f', long: true, jean: true, trim: ['#5d7ca6', '#4a2f1a'] }, 'Black Jeans': { color: '#26272c', long: true, jean: true, trim: ['#3a3b42', '#111113'] },
+  'Camo Cargos': { color: '#59633a', long: true, camo: true, trim: ['#23271a', '#23271a'] }, '90s Track Pants': { color: '#5b2a9d', long: true, stripe: '#ffee58', trim: ['#12a5a0', '#ff3fa4'] },
+  'Blue Shorts': { color: '#1f3fb5', trim: ['#ffffff', '#ffffff'] }, 'Black Shorts': { color: '#1a1a1f', trim: ['#ffffff', '#ffffff'] },
+  'Top Dog Shorts': { color: '#7a1022', trim: ['#ffd24a', '#111114'] }, 'Gold Rush Shorts': { color: '#d9a01e', trim: ['#4a2a08', '#4a2a08'] },
+  'Just Don Shorts': { color: '#d3121f', trim: ['#ffffff', '#111111'] }, 'Godz Pants': { color: '#fbf8ef', long: true, trim: ['#b8860b', '#ffd24a'] },
+};
+const SHOES = {                                  // [upper, sole, laces]
+  'White Sneakers': ['#f3f5f9', '#c3cad6', '#aeb6c4'], 'Red & White': ['#f3f5f9', '#c8142a', '#c8142a'], 'Royal Blue': ['#1d49c9', '#f3f5f9', '#f3f5f9'], 'All Black': ['#141416', '#0a0a0b', '#33333a'],
+  Volt: ['#c6f31d', '#141416', '#141416'], 'Black & Red': ['#0c0c0e', '#e01c30', '#e01c30'], 'Combat Boots': ['#6b4a2a', '#1d150d', '#d8c08a'], '90s Runners': ['#12a5a0', '#ff3fa4', '#ffee58'],
+  'Gold Sneakers': ['#d9a01e', '#fff3c4', '#fff3c4'], 'Gold Loafers': ['#ffd24a', '#b8860b', '#b8860b'],
+};
+const BANDS = { Headband: '#ff9f1f', 'Black Headband': '#1d1d23', 'White Headband': '#f3f5f9', 'Red Headband': '#c8142a' };
+const CAPS = { Snapback: ['#1b1b20', '#c8142a', 1], 'Backwards Cap': ['#1d49c9', '#1d49c9', -1], 'Camo Cap': ['#59633a', '#23271a', 1, true], 'Neon Visor': ['', '#ff3fa4', 1] };
+const HAT_COLORS = { ...BANDS, Snapback: '#1b1b20', 'Backwards Cap': '#1d49c9', 'Camo Cap': '#59633a', 'Neon Visor': '#ff3fa4', Beanie: '#8b1e2d', 'Bucket Hat': '#d8c9a4', Durag: '#17171b', 'Gold Crown': '#ffd24a', 'Top Dog Ears': '#7a4a22' };
+const COVERS = ['Snapback', 'Backwards Cap', 'Camo Cap', 'Beanie', 'Bucket Hat', 'Durag'];      // these flatten the hair on top
+const halfInk = () => cfg.tattoos === 'Half Rose Half Black', artInk = () => halfInk() || cfg.tattoos === 'Rose Tats' || cfg.tattoos === 'Spread of Darkness';
 const bodyColor = skin => inked() ? INK : skin;  // everything but the face
 
 // An arm from shoulder to elbow to hand
@@ -1953,7 +2084,11 @@ function drawLeg(skin, f, hip, knee, foot, ground, lift, tilt, side) {
   const y = ground - lift, ankle = [foot, y - 16 + tilt * 8], k = limb();
   const thigh = t => [hip[0] + (knee[0] - hip[0]) * t, hip[1] + (knee[1] - hip[1]) * t];
   const at = (c, w, ...pts) => line(c, w * k, ...pts);
-  if (cfg.pants === 'Godz Pants') {
+  if (PANTS[cfg.pants].long && cfg.pants !== 'Godz Pants') {
+    const calf = t => [knee[0] + (ankle[0] - knee[0]) * t, knee[1] + (ankle[1] - knee[1]) * t], look = PANTS[cfg.pants];
+    at(bodyColor(skin), 8, ankle, [foot, y - 7]);
+    at(look.color, 13, hip, knee, calf(0.9)); at(look.trim[0], 10, calf(0.92), calf(0.98));
+  } else if (cfg.pants === 'Godz Pants') {
     const calf = t => [knee[0] + (ankle[0] - knee[0]) * t, knee[1] + (ankle[1] - knee[1]) * t];
     at(bodyColor(skin), 8, knee, ankle, [foot, y - 7]);
     at('#d9d4c6', 14.5, hip, knee, calf(0.6)); at('#fbf8ef', 12, hip, knee, calf(0.6));
@@ -1969,13 +2104,13 @@ function drawLeg(skin, f, hip, knee, foot, ground, lift, tilt, side) {
     }
     const don = cfg.pants === 'Just Don Shorts';
     if (don) at('#050505', 11.5, thigh(0.5), thigh(0.84));                      // compression shorts underneath
-    const main = don ? '#d3121f' : '#1f3fb5', dx = knee[0] - hip[0], dy = knee[1] - hip[1], len = Math.hypot(dx, dy) || 1;
+    const main = PANTS[cfg.pants].color, dx = knee[0] - hip[0], dy = knee[1] - hip[1], len = Math.hypot(dx, dy) || 1;
     at(main, 14, hip, thigh(0.55));
     const hem = (t, c, w) => { const m = thigh(t), nx = -dy / len * 6.6 * k, ny = dx / len * 6.6 * k; line(c, w, [m[0] - nx, m[1] - ny], [m[0] + nx, m[1] + ny]); };
-    hem(0.66, '#ffffff', 2.4); if (don) { hem(0.6, '#111111', 1.6); hem(0.73, '#111111', 1.6); }
+    hem(0.66, PANTS[cfg.pants].trim[0], 2.4); if (don) { hem(0.6, '#111111', 1.6); hem(0.73, '#111111', 1.6); }
     if (cfg.shoes === 'Black & Red') at('#111113', 7, [foot, y - 11 + tilt * 5], [foot, y - 7]);     // black sock
   }
-  const [sole, upper, thick] = { 'Gold Loafers': ['#b8860b', '#ffd24a', 4.5], 'Black & Red': ['#e0182d', '#0d0d0f', 6.5], 'White Sneakers': ['#c9ced8', '#ffffff', 4.5] }[cfg.shoes];
+  const [upper, sole] = SHOES[cfg.shoes], thick = 5;
   const heel = [foot - f * 2, y - 4 - tilt * 5], toe = [foot + f * (10 - tilt * 3), y - 4 + tilt * 5];
   line(sole, 8, heel, toe);
   line(upper, thick, [heel[0], heel[1] - 1], [toe[0] - f, toe[1] - 1]);
@@ -1996,9 +2131,10 @@ const bump = (x, h, cx, ch, wx, wh) => { const a = (x - cx) / wx, b = (h - ch) /
 const paints = {};
 const mat = (hex, gloss = 0.15, metal = 0) => paints[hex + gloss + metal] ??= { c: rgb(hex), g: gloss, m: metal };
 const GOLD = mat('#cf9226', 0.85, 1), DARK_GOLD = mat('#94611a', 0.8, 1);
+let fontReady = false;
 const INK3 = mat('#070708', 0.34), HAIR3 = mat('#120d0b', 0.12);
 
-const mesh = { data: new Float32Array(13 * 60000), n: 0, index: new Uint16Array(200000), i: 0 };
+const mesh = { data: new Float32Array(13 * 65535), n: 0, index: new Uint16Array(360000), i: 0 };
 
 // Turns the points waiting in "grid" into smooth-shaded triangles
 const grid = new Float32Array(3 * 12000);
@@ -2033,7 +2169,7 @@ function surface(rows, cols, wrap, point, material, uv) {
 }
 
 // Round shape through a list of rings: { p: centre, a: half width, b: half depth, m: material }
-function tube(nodes, seg, ref, shape, round = true) {
+function tube(nodes, seg, ref, shape, round = true, uv = null) {      // uv(along 0-1, around 0-1): where to read the picture
   let list = nodes;
   if (round) {
     const cap = (n, next) => {
@@ -2059,7 +2195,7 @@ function tube(nodes, seg, ref, shape, round = true) {
       grid[o++] = n.p[0] + ax * x + bx * y; grid[o++] = n.p[1] + ay * x + by * y; grid[o++] = n.p[2] + az * x + bz * y;
     }
   }
-  stitch(list.length, seg, true, i => list[i].m);
+  stitch(list.length, seg, true, i => list[i].m, uv && ((i, j) => uv(i / last, j / seg)));
 }
 // Fill in smooth rings between a few key rings
 function smooth(keys, steps) {
@@ -2261,7 +2397,7 @@ function buildHead() {
     const L = R + 0.13;
     for (const lid of [1, -1]) surface(9, 19, false, (i, j) => {
       const a = (j / 18 * 2 - 1) * 1.06, x = a * 1.5, open = Math.sqrt(Math.max(0, 1 - a * a));
-      const edge = lid > 0 ? 0.43 * wideEye * open ** 1.1 + a * e * 0.12 : -0.36 * wideEye * open ** 1.3 + a * e * 0.12, y = edge + (lid * 1.62 - edge) * (i / 8) ** 1.2;
+      const edge = lid > 0 ? 0.3 * wideEye * open ** 1.1 + a * e * 0.12 : -0.31 * wideEye * open ** 1.3 + a * e * 0.12, y = edge + (lid * 1.62 - edge) * (i / 8) ** 1.2;
       const r = L + (lid > 0 ? 0.1 * Math.sin(Math.min(1, i / 3) * Math.PI) : 0), z = Math.sqrt(Math.max(0.02, r * r - x * x - y * y));
       return at(C[0] + z - (i === 0 ? 0.1 : 0), C[1] + y, C[2] + x);
     }, i => i === 0 ? mat('#1a0f0b', 0.1) : i === 1 && lid > 0 ? mat(shade(skinTone(), 0.55), 0.2, 0.3) : i < 3 ? mat(shade(skinTone(), 0.84), 0.3, 0.3) : skin);
@@ -2285,7 +2421,7 @@ function buildHead() {
     }, () => HAIR3);
   }
   if (cfg.hat !== 'Godz Pharaoh') {               // clean hairline, shorter at the sides
-    const n = fine ? 40 : 20, m = fine ? 104 : 52, fro = cfg.hair === 'Short Fro', fade = cfg.hair === 'Skin Fade';
+    const n = fine ? 40 : 20, m = fine ? 104 : 52, big = cfg.hair === 'Big Afro', fro = big || cfg.hair === 'Short Fro', fade = cfg.hair === 'Skin Fade', rows = cfg.hair.includes('Braids'), waves = cfg.hair === 'Waves', covered = COVERS.includes(cfg.hat);
     surface(n, m, true, (i, j) => {
       const t = j / m * Math.PI * 2, s = Math.sin(t), c = Math.abs(Math.cos(t));
       const start = s > 0 ? 10.02 - clamp((c - 0.72) / 0.2, 0, 1) * 2.7 - clamp((c - 0.95) / 0.05, 0, 1) * 0.6 : 6.7 - Math.min(1, -s * 1.6) * 1.8;
@@ -2296,23 +2432,47 @@ function buildHead() {
       }
       const v = start + (13 - start) * k, top = clamp((v - 8.6) / 2.6, 0, 1);
       let thickness = 0.08 + 0.62 * Math.min(1, k * 3.2);
-      if (fro) thickness = Math.min(1, k * 7) * (0.6 + top * 1.9); else if (fade) thickness = 0.05 + top * 0.75;
+      if (big) thickness = Math.min(1, k * 5) * (2.6 + top * 4.2); else if (fro) thickness = Math.min(1, k * 7) * (0.6 + top * 1.9); else if (fade) thickness = 0.05 + top * 0.75;
       if (cfg.hat.includes('Headband')) thickness = Math.min(thickness, 0.6 + clamp((v - 9.6) / 0.9, 0, 1) * 3);      // squeezed under the band
-      if (i === n - 1) return [-0.2, fro ? 15.8 : 14, 0];
+      if (covered) thickness = Math.min(thickness, 0.3 + clamp((7.6 - v) / 1.5, 0, 1) * 4);      // under a hat
+      if (i === n - 1) return [-0.2, covered ? 13.6 : big ? 19.5 : fro ? 15.8 : 14, 0];
+      if (waves) thickness += 0.13 * Math.sin(i * (fine ? 1.05 : 2.1));
+      if (rows && !covered) { const at = skullPoint(v, t); thickness = Math.min(1, k * 6) * (0.12 + 1.0 * Math.abs(Math.cos(at[2] * 1.25)) ** 0.7 * (0.85 + 0.15 * Math.sin(at[0] * 3.4))); }
       const curl = fro ? 0.34 * Math.min(1, k * 5) * Math.min(1, thickness / 1.4) : 0.09 * (fade ? top : 1);
+      if (big && !covered) {                      // a round ball of hair
+        const from = skullPoint(v, t, 0.1), C = [-1.2, 6.5, 0], d = V.sub(from, C), real = Math.hypot(...d), full = ease(clamp(k * 4, 0, 1)) * (cfg.hat.includes('eadband') ? clamp((v - 9.4) / 1.2, 0, 1) : 1);
+        return V.add(C, V.mul(d, (real + (13 - real) * full + 0.28 * full * Math.sin(i * 2.4 + j * 1.9) * Math.sin(j * 2.7 - i)) / real));
+      }
       const p = skullPoint(v, t, thickness + curl * Math.sin(i * 2.4 + j * 1.9) * Math.sin(j * 2.7 - i));
       p[1] += thickness * clamp((p[1] - 8) / 5, 0, 1);
       return p;
     }, i => {
       const k = i / (n - 1), from = fade ? 0.42 : 0.05;       // skin fades up into hair
+      if (waves && k >= from) return i % 6 < 3 ? HAIR3 : mat('#3a2c25', 0.3);      // rings around the crown
       return k >= from ? HAIR3 : mat(mixHex(skinTone(), '#120d0b', fade ? 0.25 + 0.75 * (k / from) ** 1.3 : 0.6), 0.12);
     });
+    const dreads = cfg.hair.includes('Dreads'), long = cfg.hair.startsWith('Long');
+    if (dreads || (rows && long)) for (const [root, count] of rows ? [[covered ? 8.05 : 8.7, 13]] : covered ? [[8.05, 26]] : [[11.9, 9], [10.6, 17], [9.2, 24]]) for (let i = 0; i < count; i++) {      // strands that hang off the head
+      const t = rows ? Math.PI * (1 + (i + 0.5) / count) : (i + (root > 11 ? 0.5 : 0)) / count * Math.PI * 2, front = Math.sin(t), side = Math.abs(Math.cos(t)), wild = Math.sin(i * 7.3 + root * 3);
+      if (covered && front > 0.3) continue;
+      if (front > 0.25 && (root < 10 || side < 0.3) && !(dreads && !long && root > 10)) continue;       // keep the face clear
+      const end = front > 0.2 && !covered ? 4.9 + wild * 0.5 : long ? -13.5 + wild * 1.6 : -2.5 + wild * 1.3, list = [], steps = rows ? 16 : 9, turnAt = covered ? 7.4 : front > 0.2 ? 9.7 : 8;
+      const low = skullPoint(turnAt, t, 1.5 + (12 - root) * 0.25);
+      for (let k = 0; k <= steps; k++) {
+        const u = k / steps, down = clamp((u - 0.32) / 0.68, 0, 1), v = root + (turnAt - root) * Math.min(1, u / 0.32);
+        const p = down ? [low[0] * (1 + down * 0.05), low[1] + (end - low[1]) * down, low[2] * (1 + down * 0.1) + wild * 0.5 * down] : skullPoint(v, t, 0.5 + 1.2 * Math.sin(Math.min(1, u / 0.32) * Math.PI / 2) + (12 - root) * 0.2);
+        const fat = (rows ? 0.62 + (k % 2) * 0.24 : 0.85 + 0.12 * Math.sin(k * 2.2 + i)) * (u > 0.9 ? 0.65 : 1);
+        list.push({ p, a: fat, b: fat, m: HAIR3 });
+      }
+      tube(list, 6, [0.3, 0.1, 1]);
+    }
   }
 }
 const mixHex = (a, b, t) => { const p = rgb(a), q = rgb(b); return '#' + p.map((v, i) => Math.round((v + (q[i] - v) * t) * 255).toString(16).padStart(2, '0')).join(''); };
 // Beards: top edge of the jaw hair as [degrees around from the chin, height]
 const BEARDS = {
   'Chin Beard': { thick: 1.15, edge: [[0, -9.7], [22, -9.6], [42, -8.7], [60, -7], [74, -4.6], [82, 0], [88, 3.2], [104, 3.2], [106, -9]] },
+  Goatee: { thick: 1.25, lip: true, edge: [[0, -8.1], [16, -8], [23, -7.4], [28, -7.2], [33, -9.2], [38, -14], [106, -14]] },
   'Full Beard': { thick: 1.3, lip: true, edge: [[0, -8.1], [18, -8], [25, -7], [30, -4.9], [38, -5.1], [52, -5.2], [66, -3.9], [76, -1.8], [82, 1], [88, 3.4], [104, 3.4], [106, -9]] },
 };
 function beardAt(away, a, h, painted = true) {                   // 0 = bare skin, 1 = full
@@ -2334,7 +2494,7 @@ function placeHead(origin, cl, sl) {
   if (key !== headKey) {
     const n = mesh.n, i = mesh.i;
     buildHead();
-    headData = mesh.data.slice(n * 13, mesh.n * 13); headIndex = Array.from(mesh.index.subarray(i, mesh.i), v => v - n);
+    headData = mesh.data.slice(n * 13, mesh.n * 13); headIndex = mesh.index.slice(i, mesh.i).map(v => v - n);
     mesh.n = n; mesh.i = i; headKey = key;
   }
   const d = mesh.data, h = headData, start = mesh.n * 13, wide = headWide();
@@ -2402,7 +2562,7 @@ function paintFace(a) {
     if (m < 0.02 + rnd() * 0.5) continue;
     a.fillStyle = `rgba(14,9,7,${0.35 + rnd() * 0.4})`; a.fillRect(X(x), Y(h), 1.8, 3);
   }
-  if (cfg.beard === 'Full Beard') for (let i = 0; i < 1500; i++) {      // moustache and soul patch, hair by hair
+  if (BEARDS[cfg.beard]?.lip) for (let i = 0; i < 1500; i++) {      // moustache and soul patch, hair by hair
     const e = rnd() < 0.5 ? 1 : -1, soul = i > 1250, t = rnd(), x = soul ? rnd() * 0.75 : 0.12 + t * 3.3;
     const h = soul ? -7.85 - rnd() * 0.9 : -4.42 - t * t * 1.05 + (rnd() - 0.5) * (0.75 - Math.abs(t - 0.4) * 0.35), len = 0.3 + rnd() * 0.25;
     a.strokeStyle = `rgba(14,9,7,${0.5 + rnd() * 0.4})`; a.lineWidth = 1.3 + rnd();
@@ -2411,10 +2571,10 @@ function paintFace(a) {
   a.restore();
   // one eye
   const ex = 584, ey = 320, iris = { Brown: ['#6b3f1f', '#2a1408'], Hazel: ['#8f7a34', '#3d3213'], Green: ['#5f8f5a', '#1f3d24'], Blue: ['#6fa3cf', '#1f4468'] }[cfg.eyes];
-  let g = a.createRadialGradient(ex, ey, 10, ex, ey, 62); g.addColorStop(0, '#efe9e1'); g.addColorStop(0.6, '#e2d8cd'); g.addColorStop(1, '#b98d80');
+  let g = a.createRadialGradient(ex, ey, 10, ex, ey, 62); g.addColorStop(0, '#ddd5cc'); g.addColorStop(0.6, '#cbbfb4'); g.addColorStop(1, '#8d6a5f');
   a.fillStyle = g; a.fillRect(520, 256, 128, 128);
-  g = a.createRadialGradient(ex, ey, 6, ex, ey, 25); g.addColorStop(0, iris[1]); g.addColorStop(0.45, iris[0]); g.addColorStop(0.8, iris[0]); g.addColorStop(1, '#120a06');
-  a.fillStyle = g; a.beginPath(); a.arc(ex, ey, 25, 0, 7); a.fill();
+  g = a.createRadialGradient(ex, ey, 6, ex, ey, 27); g.addColorStop(0, iris[1]); g.addColorStop(0.45, iris[0]); g.addColorStop(0.8, iris[0]); g.addColorStop(1, '#120a06');
+  a.fillStyle = g; a.beginPath(); a.arc(ex, ey, 27, 0, 7); a.fill();
   a.fillStyle = '#050303'; a.beginPath(); a.arc(ex, ey, 10.5, 0, 7); a.fill();
   a.fillStyle = '#fff'; a.beginPath(); a.arc(ex - 8, ey - 9, 4.2, 0, 7); a.fill();
 }
@@ -2467,11 +2627,348 @@ function buildProp(a, tip) {
   }, () => mat('#ffffff', 0.25), (i, j) => [(BALL_ART.x + BALL_ART.w * j / 32) / 1024, (BALL_ART.y + BALL_ART.h * i / 18) / 1024]);
 }
 
+// ---- The body: one sculpted skin (and clothes cut from the same shape), made once per look and bent at the joints every frame
+// Every part is a column of rounded slices melted together, so shoulders, chest, neck and hips have no seams.
+const UPPER = 29, FORE = 27, THIGH = 36.2, SHIN = 34, ARM_OUT = 0.62, LEG_OUT = 0.17;
+const ARM0 = [Math.cos(ARM_OUT), Math.sin(ARM_OUT)], LEG0 = [Math.cos(LEG_OUT), Math.sin(LEG_OUT)];      // [down, outward] while being sculpted
+// height above the hips, half width, front, back, how far forward the middle is
+const TORSO = [[-14, 7, 6, 6.5, -0.6], [-10, 11.6, 7.6, 9, -0.5], [-5, 13.6, 8.3, 10, -0.4], [0, 13.6, 8.3, 9.5, -0.2], [6, 12.3, 7.8, 7.8, 0], [12, 11.4, 7.6, 6.9, 0.2], [18, 12, 8.2, 7.2, 0.3], [25, 14.1, 9.2, 8.7, 0.2],
+  [32, 16, 9.6, 10, 0], [38, 15.8, 8.8, 10.2, -0.2], [42, 13.4, 7.4, 9, -0.6], [45, 9.8, 6.2, 7.2, -0.8], [48, 6.9, 5.4, 6, -0.6], [52, 5.7, 5, 5.5, 0], [57, 5.4, 4.9, 5.5, 0.9], [64, 5.4, 4.9, 5.6, 1.8]];
+// distance from the shoulder: outside, inside, front, back
+const ARM = [[0, 6.6, 6, 6.5, 6.6], [5, 7, 5.6, 6.9, 6.7], [10, 6.4, 5.1, 6.2, 6.4], [14, 5.3, 4.9, 6, 6.2], [18, 4.8, 4.8, 6.1, 5.9], [23, 4.4, 4.6, 5.2, 4.9], [29, 4.5, 4.5, 4, 4.5], [33, 5.3, 4.7, 4.6, 4.3], [37, 5.2, 4.7, 4.6, 4.3], [43, 4.2, 4, 3.8, 3.7], [50, 3.2, 3.1, 2.7, 2.7], [56, 3.05, 3, 2.3, 2.4], [60, 3.05, 3, 2.3, 2.4]];
+const LEG = [[0, 8.8, 7, 8, 9], [7, 9.2, 7.8, 8.9, 9.7], [15, 8.9, 7.6, 9, 8.9], [23, 7.8, 6.9, 8.1, 7.5], [30, 6.4, 6.3, 6.7, 5.9], [36.2, 5.7, 5.8, 6.3, 5.1], [40, 5.5, 5.5, 5.4, 5.5], [46, 6, 6, 4.9, 7.8], [52, 5.4, 5.7, 4.5, 7.3], [59, 4.1, 4.2, 3.9, 5], [65, 3.4, 3.4, 3.4, 3.8], [74, 3.3, 3.4, 3.4, 3.7]];
+const gently = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+const melt = (a, b, k) => { const h = Math.max(0, k - Math.abs(a - b)) / k; return Math.min(a, b) - h * h * k * 0.25; };
+const PER = 2;                                   // table entries per unit
+function column(keys, from, to, change) {        // smooth table of slice sizes
+  const n = Math.ceil((to - from) * PER) + 1, out = new Float32Array(n * 4), wide = keys[0].length - 1, extra = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = from + i / PER; let k = 0; while (k < keys.length - 2 && x > keys[k + 1][0]) k++;
+    const q = [keys[Math.max(0, k - 1)], keys[k], keys[k + 1], keys[Math.min(keys.length - 1, k + 2)]], t = clamp((x - q[1][0]) / (q[2][0] - q[1][0]), 0, 1), gap = q[2][0] - q[1][0];
+    const v = []; for (let c = 1; c <= wide; c++) {
+      const m1 = (q[2][c] - q[0][c]) / (q[2][0] - q[0][0]) * gap, m2 = (q[3][c] - q[1][c]) / (q[3][0] - q[1][0]) * gap, t2 = t * t, t3 = t2 * t;
+      v.push((2 * t3 - 3 * t2 + 1) * q[1][c] + (t3 - 2 * t2 + t) * m1 + (3 * t2 - 2 * t3) * q[2][c] + (t3 - t2) * m2);
+    }
+    const s = wide === 4 && keys === TORSO ? [v[0], v[0], v[1], v[2]] : v;
+    if (change) change(s, x);
+    out.set(s.slice(0, 4), i * 4); if (keys === TORSO) extra[i] = v[3];
+  }
+  return { out, extra, from, last: n - 1 };
+}
+function slice(c, d, x, y, cap) {                // rough distance from a point to the column
+  const q = clamp((d - c.from) * PER, 0, c.last - 0.001), i = q | 0, t = q - i, o = c.out, k = i * 4, s = x > 0 ? 0 : 1, e = y > 0 ? 2 : 3;
+  const a = o[k + s] + (o[k + 4 + s] - o[k + s]) * t, b = o[k + e] + (o[k + 4 + e] - o[k + e]) * t, z = d < c.from ? (c.from - d) / cap : 0;
+  const u = x / a, v = y / b, k0 = Math.sqrt(u * u + v * v + z * z), k1 = Math.sqrt(u * u / (a * a) + v * v / (b * b) + z * z / (cap * cap));
+  return (k1 < 1e-4 ? -Math.min(a, b) : k0 * (k0 - 1) / k1) + Math.max(0, d - c.from - c.last / PER);
+}
+const egg = (x, y, z, a, b, c) => { const u = x / a, v = y / b, w = z / c, k0 = Math.sqrt(u * u + v * v + w * w), k1 = Math.sqrt(u * u / (a * a) + v * v / (b * b) + w * w / (c * c)); return k1 < 1e-4 ? -Math.min(a, b, c) : k0 * (k0 - 1) / k1; };
+const rod = (f, h, r, a, b, ra, rb) => { const x = b[0] - a[0], y = b[1] - a[1], z = b[2] - a[2], t = clamp(((f - a[0]) * x + (h - a[1]) * y + (r - a[2]) * z) / (x * x + y * y + z * z), 0, 1); return Math.hypot(f - a[0] - x * t, h - a[1] - y * t, r - a[2] - z * t) - ra - (rb - ra) * t; };
+
+function bodySizes() {                              // the sizes of this build
+  const type = bodyType(), wide = girth(), thick = limb(), long = armLength(), deep = 0.5 + wide / 2, arms = thick * type.arms * 0.93, legs = thick * type.legs * 0.97;
+  const shape = h => type.waist + (type.chest - type.waist) * gently((h - 8) / 24), neck = h => gently((h - 43) / 6);
+  const sizes = (s, h) => { const n = neck(h), a = wide * shape(h) * (1 - n) + thick * (0.6 + type.arms * 0.4) * n, b = deep * (0.35 + shape(h) * 0.65) * (1 - n) + thick * (0.6 + type.arms * 0.4) * n; s[0] *= a; s[1] *= a; s[2] *= b; s[3] *= b; };
+  const grow = k => s => { for (let i = 0; i < 4; i++) s[i] *= k; };
+  return { type, wide, thick, long, deep, arms, legs, shape, sizes, up: UPPER * long, fore: FORE * long, S: 16.6 * wide * (0.25 + type.chest * 0.75), hipR: 6.6 * wide, cut: type.cut,
+    torso: column(TORSO, -14, 64, sizes), arm: column(ARM, 0, 60, grow(arms)), leg: column(LEG, 0, 74, grow(legs)) };
+}
+function fields(F) {                             // distance to the bare body; r is always the outward side
+  const { wide, deep, type, cut, S, hipR, arms, legs, long } = F, lift = (type.chest * 0.6 + 0.4);
+  const armAt = (h, r) => { const x = r - S, y = 41 - h; return [(x * ARM0[1] + y * ARM0[0]) / long, x * ARM0[0] - y * ARM0[1]]; };      // along, outward
+  const legAt = (h, r) => { const x = r - hipR, y = -1 - h; return [x * LEG0[1] + y * LEG0[0], x * LEG0[0] - y * LEG0[1]]; };
+  const mid = h => { const q = clamp((h + 14) * PER, 0, F.torso.last - 0.001), i = q | 0; return F.torso.extra[i] + (F.torso.extra[i + 1] - F.torso.extra[i]) * (q - i); };
+  const trunk = (f, h, r) => slice(F.torso, h, r, f - mid(h), 6);
+  const armD = (f, h, r) => { const [d, x] = armAt(h, r); return slice(F.arm, d, x, f, 6.4 * arms); };
+  const legD = (f, h, r) => { const [d, x] = legAt(h, r); return slice(F.leg, d, x, f, 8); };
+  const skin = (f, h, r) => {
+    let d = trunk(f, h, r); const x = r / wide;
+    if (h > 14 && h < 60) {
+      d = melt(d, rod(f, h, r, [-2.4, 51, 3], [-1, 43.6, S - 2.5], 3.7 * F.thick, 3 * F.thick), 5);                       // trapezius
+      d = melt(d, egg(f - 5.4 * deep, h - 34.6, x - 7.2, 5 * deep * lift, 5.4, 7), 2.4);                         // chest
+      d = melt(d, egg(f + 5.2 * deep, h - 33, x - 8.6, 4.8 * deep * lift, 9, 6.2), 4);                           // shoulder blade and lat
+    }
+    if (h < 6) d = melt(d, egg(f + 4.7 * deep, h + 6.5, x - 6.1, 6.6 * deep, 7.4, 6.4), 3);                                          // seat
+    if (h > -34) d = melt(d, armD(f, h, r), h > 33 ? 5 : 2.6);
+    if (h < 14) d = melt(d, legD(f, h, r), 4);
+    return d;
+  };
+  const cuts = (f, h, r) => {                    // muscle lines pressed into the skin
+    const x = r / wide, [ad, ax] = armAt(h, r), [ld, lx] = legAt(h, r); let k = 0;
+    if (r < S + 2 && h > -8 && h < 50 && (ad < 6 || ax < -4)) {
+      if (f > 0) {
+        k += 0.75 * (bump(x, h, 3, 6, 2.3, 2.7) + bump(x, h, 3.05, 13, 2.4, 2.7) + bump(x, h, 3.1, 20, 2.5, 2.7)) - 0.55 * bump(x, h, 0, 14, 0.8, 11) - 0.5 * bump(x, h, 6.3, 13, 0.9, 9);
+        k -= 0.75 * bump(x, h, 0, 34, 0.9, 5.5) + 0.6 * bump(x, h, 6.4, 28.6, 4.8, 1.1);
+        k += 0.4 * (bump(x, h, 10.4, 25.5, 1.5, 1.2) + bump(x, h, 10, 21.8, 1.5, 1.2) + bump(x, h, 9.6, 18, 1.5, 1.2));     // ribs
+        const v = x - 5.4 - (h + 4) * 0.62; if (h < 6) k -= 0.5 * Math.exp(-v * v) * gently((6 - h) / 3) * gently((h + 9) / 4);         // lines down to the hips
+        const bone = h - 43.6 - x * 0.09; k += 0.28 * Math.exp(-bone * bone / 1.4) * gently((x - 1.5) / 2) * gently((14 - x) / 4) - 0.5 * bump(x, h, 0, 44.6, 1.3, 1.4);      // collar bone
+      } else {
+        k -= 1.1 * bump(x, h, 0, 20, 1.5, 19) - 0.55 * bump(x, h, 3.3, 8, 1.9, 11);                               // spine
+        const edge = x - 6 - (h - 31) * 0.24; if (h > 21) k -= 0.55 * Math.exp(-edge * edge / 1.4) * gently((h - 21) / 5) * gently((43 - h) / 4);      // blade edge
+      }
+    }
+    if (ad > 1 && ad < 34 && h > -10 && ax > -9 * arms && r > S - 2) {
+      const a = Math.atan2(f, ax);               // 0 outside, + front
+      k -= 0.6 * Math.exp(-(((ad - 13.2 - Math.abs(a) * 1.6 + 2.4 * Math.exp(-a * a * 6)) / 1.3) ** 2)) * (Math.cos(a) > -0.2 ? 1 : 0.2);               // under the deltoid
+      const side = Math.abs(Math.abs(a) - 0.15 - (Math.abs(a) > 1.6 ? 2.7 : 0)); k -= 0.45 * Math.exp(-side * side * 16) * gently((ad - 14) / 3) * gently((27 - ad) / 4);      // between biceps and triceps
+    }
+    if (h < -12 && ld > 8) {
+      const a = Math.atan2(f, lx);
+      k += 0.75 * (bump(a, ld, 2.1, 29, 0.55, 4) + 0.7 * bump(a, ld, 1.0, 26.5, 0.5, 5)) - 0.4 * bump(a, ld, 1.5, 24, 0.22, 7) - 0.45 * bump(a, ld, 0.05, 20, 0.22, 12);        // thigh
+      k += 0.7 * bump(a, ld, 1.57, 36, 0.6, 2.3) - 0.4 * bump(a, ld, 1.57, 39.6, 1, 1.2) - 0.5 * bump(a, ld, -1.57, 37, 0.7, 2.6);      // knee
+      k -= 0.5 * bump(a, ld, -1.57, 49, 0.2, 5) + 0.5 * bump(Math.abs(a), ld, 1.5, 56, 0.25, 3) * (f < 0 ? 1 : 0);                                           // calf
+    }
+    return k * cut;
+  };
+  const bare = (f, h, r) => { const d = skin(f, h, r); return d < 2.5 ? d - cuts(f, h, r) : d; };
+  return { skin, bare, trunk, armD, legD, armAt, legAt, mid };
+}
+
+// Finds the surface where a distance is zero, as an even net of triangles
+function net(dist, lo, hi, cell) {
+  const half = Math.ceil(hi[2] / cell), n = [Math.ceil((hi[0] - lo[0]) / cell) + 1, Math.ceil((hi[1] - lo[1]) / cell) + 1, half + 2], [nx, ny, nz] = n;      // half the body; the other half is a mirror
+  const v = new Float32Array(nx * ny * nz).fill(99), id = (i, j, k) => (i * ny + j) * nz + k, B = 4, X = i => lo[0] + i * cell, Y = j => lo[1] + j * cell, Z = k => (k - 1) * cell;
+  const reach = cell * B * 0.87 * 1.7 + cell * 2;
+  for (let i = 0; i < nx; i += B) for (let j = 0; j < ny; j += B) for (let k = 0; k < nz; k += B) {
+    const far = dist(X(i + B / 2 - 0.5), Y(j + B / 2 - 0.5), Math.abs(Z(k + B / 2 - 0.5)));
+    if (Math.abs(far) > reach) { if (far < 0) for (let a = i; a < Math.min(nx, i + B); a++) for (let b = j; b < Math.min(ny, j + B); b++) for (let c = k; c < Math.min(nz, k + B); c++) v[id(a, b, c)] = -99; continue; }
+    for (let a = i; a < Math.min(nx, i + B); a++) for (let b = j; b < Math.min(ny, j + B); b++) for (let c = k; c < Math.min(nz, k + B); c++) v[id(a, b, c)] = dist(X(a), Y(b), Math.abs(Z(c)));
+  }
+  const spot = new Int32Array(nx * ny * nz).fill(-1), P = [], T = [], c = new Float32Array(8);
+  for (let i = 0; i < nx - 1; i++) for (let j = 0; j < ny - 1; j++) for (let k = 0; k < nz - 1; k++) {
+    let x = 0, y = 0, z = 0, hits = 0, neg = 0; const o = id(i, j, k);
+    for (let q = 0; q < 8; q++) if ((c[q] = v[o + (q & 1) * ny * nz + (q >> 1 & 1) * nz + (q >> 2)]) < 0) neg++;
+    if (!neg || neg === 8) continue;
+    for (let a = 0; a < 8; a++) for (const bit of [1, 2, 4]) { const b = a | bit; if (a & bit || (c[a] < 0) === (c[b] < 0)) continue; const t = c[a] / (c[a] - c[b]); x += (a & 1) + (bit === 1 ? t : 0); y += (a >> 1 & 1) + (bit === 2 ? t : 0); z += (a >> 2) + (bit === 4 ? t : 0); hits++; }
+    spot[id(i, j, k)] = P.length / 3; P.push(X(i + x / hits), Y(j + y / hits), k ? Z(k + z / hits) : 0);
+    if (!k) P[P.length - 1] = 0;
+  }
+  const face = (a, b, c, d, flip) => { if (Math.min(a, b, c, d) < 0) return; if (flip) T.push(a, c, b, b, c, d); else T.push(a, b, c, b, d, c); };
+  for (let i = 1; i < nx - 1; i++) for (let j = 1; j < ny - 1; j++) for (let k = 1; k < nz - 1; k++) {
+    const s = v[id(i, j, k)] < 0;
+    if (s !== v[id(i + 1, j, k)] < 0) face(spot[id(i, j - 1, k - 1)], spot[id(i, j, k - 1)], spot[id(i, j - 1, k)], spot[id(i, j, k)], s);
+    if (s !== v[id(i, j + 1, k)] < 0) face(spot[id(i - 1, j, k - 1)], spot[id(i, j, k - 1)], spot[id(i - 1, j, k)], spot[id(i, j, k)], !s);
+    if (s !== v[id(i, j, k + 1)] < 0 && k > 0) face(spot[id(i - 1, j - 1, k)], spot[id(i, j - 1, k)], spot[id(i - 1, j, k)], spot[id(i, j, k)], s);
+  }
+  return { P, T };
+}
+function trimNet(m, value) {                     // splits triangles so an edge follows value = 0 exactly
+  const { P } = m, V0 = []; for (let i = 0; i < P.length; i += 3) { const q = value(P[i], P[i + 1], P[i + 2]); V0.push(Math.abs(q) < 0.04 ? 0 : q); }
+  const out = [], cut = new Map(), between = (a, b) => {
+    const key = a < b ? a * 65536 + b : b * 65536 + a; let i = cut.get(key);
+    if (i === undefined) { const t = V0[a] / (V0[a] - V0[b]); i = P.length / 3; for (let q = 0; q < 3; q++) P.push(P[a * 3 + q] + (P[b * 3 + q] - P[a * 3 + q]) * t); V0.push(0); cut.set(key, i); }
+    return i;
+  };
+  for (let i = 0; i < m.T.length; i += 3) {
+    let t = [m.T[i], m.T[i + 1], m.T[i + 2]]; const s = t.map(q => Math.sign(V0[q])), up = s.filter(q => q > 0).length, down = s.filter(q => q < 0).length;
+    if (!up || !down) { out.push(...t); continue; }
+    if (up === 1 && down === 1) { const z = s.indexOf(0), [a, b, c] = [t[z], t[(z + 1) % 3], t[(z + 2) % 3]], x = between(b, c); out.push(a, b, x, a, x, c); continue; }
+    const lone = up === 1 ? s.indexOf(1) : s.indexOf(-1), [a, b, c] = [t[lone], t[(lone + 1) % 3], t[(lone + 2) % 3]], x = between(a, b), y = between(a, c);
+    out.push(a, x, y, x, b, c, x, c, y);
+  }
+  m.T = out;
+}
+
+// Everything worn or shown for this look, as pieces: { n, data (13 numbers a point), index, bone, mix, flex }
+const mean = (o, a, b, c) => { o.f = (a.f + b.f + c.f) / 3; o.h = (a.h + b.h + c.h) / 3; o.o = (a.o + b.o + c.o) / 3; o.ad = (a.ad + b.ad + c.ad) / 3; o.ax = (a.ax + b.ax + c.ax) / 3; o.ld = (a.ld + b.ld + c.ld) / 3; o.lx = (a.lx + b.lx + c.lx) / 3; o.am = (a.am + b.am + c.am) / 3; o.lm = (a.lm + b.lm + c.lm) / 3; };
+let inkCount = 0, bodyKey = '', bodySkin = null, bodyBuilt = 0;
+const pieces = new Map();                        // finished pieces, so changing your shirt doesn't redo your shorts
+function sculpt(cell, only = 99) {               // only: how many new pieces to make this time
+  const F = bodySizes(), B = fields(F), size = [build.wing - build.height, girth().toFixed(3), F.cut, F.arms, F.legs, F.type.chest, F.type.waist].join();
+  let owed = false;
+  const { wide, deep, thick, long, arms, legs, S } = F, parts = [], long0 = long;
+  const shirt = SHIRTS[cfg.shirt], worn = cfg.shirt !== 'None', art = artInk(), skinTint = mat(skinTone(), 0.3, 0.3), plain = inked() ? INK3 : skinTint, paper = mat('#ffffff', 0.3, 0.3);
+  const godz = cfg.pants === 'Godz Pants', don = cfg.pants === 'Just Don Shorts', pants = PANTS[cfg.pants], longs = pants.long && !godz;
+  const place = (f, h, r) => {                   // where a point is on the body
+    const o = Math.abs(r), [ad, ax] = B.armAt(h, o), [ld, lx] = B.legAt(h, o), dT = B.trunk(f, h, o);
+    const am = h > 8 || ad > 20 ? gently(0.5 + (dT - B.armD(f, h, o)) / 9) * gently((o - S + 9) / 5) : 0;
+    const lm = h < 5 && am < 0.5 ? gently(0.5 + (dT - B.legD(f, h, o)) / 9) * gently((5 - h) / 6) * gently(o / 3.5 + Math.max(0, -13 - h) / 3) : 0;
+    return { f, h, r, o, ad, ax, ld, lx, am, lm, side: r >= 0 ? 1 : -1 };
+  };
+  let hanging = false;                           // a shirt tail rides on the thighs without closing in with them
+  const bones = p => {                           // [first bone, how far toward the next one]
+    let base, s;
+    if (p.am > 0.001) { base = p.side > 0 ? 4 : 13; s = p.am * 2 + p.am * p.am * (gently((p.ad / UPPER - 0.25) / 0.6) * 3 + clamp((p.ad / UPPER - 0.86) / 0.28, 0, 1) * 2); if (s < 1e-3) s = 0; }
+    else if (p.lm > 0.001) { base = p.side > 0 ? 22 : 28; if (hanging) { base = p.side > 0 ? 33 : 35; s = p.lm * 0.85; } else s = p.lm * 2 + p.lm * p.lm * clamp((p.ld - THIGH * 0.86) / (THIGH * 0.28), 0, 1) * 2; }
+    else { base = 0; s = p.h > 46 ? 1 + gently((p.h - 47) / 14) : gently((p.h - 3) / 18); }
+    const i = Math.floor(s); return [base + i, s - i];
+  };
+  // dist: the shape. cuts: edges to follow. paint(place) -> material, or null to leave that bit out
+  const add = (name, dist, lo, hi, cuts, paint, uv, puff = 0) => {
+    name += '|' + size; const had = pieces.get(name), step = cell;
+    if (had && (had.cell === cell || only <= 0)) { if (had.cell !== cell) owed = true; pieces.delete(name); pieces.set(name, had); parts.push(had); return; }
+    only--;
+    const m = net(dist, lo, hi, step), P = m.P; for (const c of cuts) trimNet(m, c);
+    const count = P.length / 3, N = new Float32Array(count * 3), shadeAt = new Float32Array(count), e = 0.35, at = new Array(count);
+    const spot = i => at[i] ??= place(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]);
+    const settle = i => {                        // slide onto the surface, and find which way it faces
+      let f = P[i * 3], h = P[i * 3 + 1], r = P[i * 3 + 2]; const d0 = dist(f, h, r);
+      let x = dist(f + e, h, r) - d0, y = dist(f, h + e, r) - d0, z = r < 0.02 ? 0 : dist(f, h, r + e) - d0;
+      const l = Math.hypot(x, y, z) || 1, d = clamp(d0 / Math.max(0.4, l / e), -step, step) - puff; x /= l; y /= l; z /= l;
+      P[i * 3] = f -= x * d; P[i * 3 + 1] = h -= y * d; P[i * 3 + 2] = r = r ? Math.max(0, r - z * d) : 0; N[i * 3] = x; N[i * 3 + 1] = y; N[i * 3 + 2] = z;
+      shadeAt[i] = 0.5 + 0.5 * clamp((dist(f + x * 4, h + y * 4, Math.abs(r + z * 4)) + 0.1) / 3.7, 0, 1);      // corners get less light
+    };
+    const data = [], index = [], bone = [], mix = [], flex = [], here = { ...spot(0) };
+    for (const side of [1, -1]) {
+      const seen = new Map();
+      for (let t = 0; t < m.T.length; t += 3) {
+        const q = [m.T[t], m.T[t + 1], m.T[t + 2]], [a, b, c] = q.map(spot); mean(here, a, b, c);
+        here.side = side; here.r = here.o * side;
+        const paintOn = paint(here); if (!paintOn) continue;
+        const kind = paintOn.kind || 0, ink = paintOn.kind ? paintOn.m : paintOn; if (ink.id === undefined) ink.id = inkCount++;
+        const ids = q.map(v => {
+          const key = (v * 4 + kind) * 1024 + ink.id; let id = seen.get(key);
+          if (id === undefined) {
+            const p = at[v]; p.side = side; p.r = p.o * side; if (!N[v * 3] && !N[v * 3 + 1] && !N[v * 3 + 2]) settle(v);
+            const [b, w] = bones(p), s = shadeAt[v], t = uv && uv(p, kind) || [0.002, 0.002], warm = ink.m > 0.2 && ink.m < 0.5 ? 1 : 0;
+            id = bone.length; seen.set(key, id); bone.push(b); mix.push(w); flex.push(side > 0 && p.am > 0.9 ? bump(p.ad, 0, 17, 0, 6, 1) * Math.max(0, N[v * 3]) : 0);
+            data.push(P[v * 3], P[v * 3 + 1], P[v * 3 + 2] * side, N[v * 3], N[v * 3 + 1], N[v * 3 + 2] * side, ink.c[0] * (warm ? 0.35 + 0.65 * s : s), ink.c[1] * s, ink.c[2] * s, ink.g, ink.m, t[0], t[1]);
+          }
+          return id;
+        });
+        if (side > 0) index.push(ids[0], ids[1], ids[2]); else index.push(ids[0], ids[2], ids[1]);
+      }
+    }
+    const made = { cell, n: bone.length, data: Float32Array.from(data), index: Uint16Array.from(index), bone: Uint8Array.from(bone), mix: Float32Array.from(mix), flex: Float32Array.from(flex) };
+    parts.push(made); pieces.set(name, made); if (pieces.size > 24) pieces.delete(pieces.keys().next().value);
+  };
+  const A = k => (f, h, r) => B.armAt(h, r)[0] - k, L = k => (f, h, r) => B.legAt(h, r)[0] - k, H = k => (f, h) => h - k;
+  const onArm = p => p.am > 0.62 && p.ad > 1, inkArm = (f, h, r) => { const p = place(f, h, r); return Math.min(p.am - 0.62, (p.ad - 1) * 0.3); };
+  const ring = (f, r) => Math.hypot(r / (0.6 + wide * 0.4), (f > 0 ? f * (shirt?.sleeve ? 1.12 : 0.95) : f * 1.02) / (deep * (0.35 + F.type.chest * 0.65)));                // rings around the neck
+  const reach = [S + (long * 60 + 9) * ARM0[1] + 4, 41 - (long * 58) * ARM0[0] - 6], bottom = -1 - 72 * LEG0[0];
+
+  // skin that shows
+  const sleeve = shirt?.sleeve || 0, sleeveEnd = sleeve === 1 ? 52.5 : sleeve * UPPER, legFrom = godz ? 58 : longs ? 63 : 19;
+  const skinUV = (p, kind) => {
+    if (kind === 1) return inkUV(INK_ARM)(clamp((p.ad + 5) / 63, 0, 1), Math.acos(clamp(p.f / (Math.hypot(p.f, p.ax) || 1), -1, 1)) / 6.2832);
+    if (kind === 2) return inkUV(INK_BODY)(clamp((p.h + 5) / 53.5, 0, 1), Math.acos(clamp(p.r / (15.5 * wide * F.shape(p.h)), -1, 1)) / 6.2832);
+  };
+  add(['skin', cfg.tone, cfg.tattoos, worn, sleeve, legFrom].join(), B.bare, [-19 * deep * F.type.chest, bottom, 0], [19 * deep * F.type.chest, 61, reach[0]], [...(art ? [inkArm, H(48)] : []), A(56), L(70.5), L(legFrom)], p => {
+    if (p.am > 0.5 && p.ad > 56) return null;
+    if (p.lm > 0.5 && (p.ld > 70.5 || p.ld < legFrom)) return null;
+    if (p.h < 6.4 && p.am < 0.5 && p.lm <= 0.5) return null;
+    if (worn) { if (sleeve ? (p.am > 0.4 ? p.ad < sleeveEnd - 5 : p.h < 41 && p.h > -20) : p.am < 0.05 && p.h < 27 && p.h > -20) return null; }
+    const dark = halfInk() && p.side > 0;
+    if (art && onArm(p)) return dark ? INK3 : { m: paper, kind: 1 };
+    if (art && p.h > -20 && p.h < 48 && p.lm < 0.5) return { m: paper, kind: 2 };
+    return dark && p.lm > 0.5 ? INK3 : plain;
+  }, art ? skinUV : null);
+
+  // tights and leg sleeves
+  const [tint, legsOn] = cfg.sleeves.split(' '), socks = !godz && !longs && (legsOn === '(Both)' || legsOn === '(One)');
+  if (socks) { const sock = { Gold: GOLD, Black: mat('#111114', 0.55), White: mat('#f2f4f8', 0.35) }[tint]; add('socks' + cfg.sleeves, (f, h, r) => B.legD(f, h, r) - 0.5, [-12 * legs, bottom, 0], [12 * legs, -18, 40], [L(23), L(70.5)], p => p.ld > 23 && p.ld < 70.5 && (legsOn === '(Both)' || p.side > 0) ? sock : null, null, 0.1); }
+
+  // cloth: hangs from the widest spot above it instead of hugging the skin
+  const wave = (f, h, r) => Math.sin(h * 0.55 + f * 0.34 + r * 0.2 + Math.sin(r * 0.3) * 1.4);
+  const hang = (c, from, step, room) => { for (let i = 0; i <= c.last; i++) for (let k = 0; k < 4; k++) c.out[i * 4 + k] += room; const i0 = clamp(Math.round((from - c.from) * PER), 0, c.last), go = step < 0 ? -1 : 1; for (let i = i0 + go; i >= 0 && i <= c.last; i += go) for (let k = 0; k < 4; k++) c.out[i * 4 + k] = Math.max(c.out[i * 4 + k], c.out[(i - go) * 4 + k] - Math.abs(step) / PER); return c; };
+  if (worn) {
+    const camo = shirt.camo, base = camo ? mat('#ffffff', 0.1) : mat(shirt.color, shirt.gloss || 0.1), edge = mat(shirt.cuff || shade(shirt.color, 0.72), 0.1), loose = sleeve === 1, room = loose ? 1.7 : sleeve ? 1.1 : 0.8;
+    const body = hang(column(TORSO, -14, 64, F.sizes), 33, -(loose ? 0.1 : 0.16), room), arm = column(ARM, 0, 60, s => { for (let i = 0; i < 4; i++) s[i] *= arms; });
+    if (loose) hang(arm, 9, 0.055, 1.3); else hang(arm, 6, 0.05, 1.2);
+    const cuff = loose ? 49.5 : sleeveEnd - 1.1, tight = d => loose ? gently((d - 46) / 5) * 2.1 : 0, hem = sleeve ? -7 : 2;
+    const cloth = (f, h, r) => {
+      let d = slice(body, h, r, f - B.mid(h), 6) + (loose ? gently((-3 - h) / 3) * 1.1 : 0) - (sleeve ? gently((12 - h) / 6) * 1.5 : 0); const x = r / wide;
+      if (h > 16) { d = melt(d, rod(f, h, r, [-2.4, 51, 3], [-1, 43.6, S - 2.5], 3.7 * thick + room * 0.6, 3 * thick + room), 6); d = melt(d, egg(f - 5 * deep, h - 33.5, x - 4.6, 5 * deep * (F.type.chest * 0.6 + 0.4) + room, 8.5, 10.4), 5); d = melt(d, egg(f + 5.2 * deep, h - 33, x - 8.6, 4.8 * deep * (F.type.chest * 0.6 + 0.4) + room, 10, 6.6), 4.5); }
+      if (h < 6) d = melt(d, egg(f + 4.7 * deep, h + 6.5, x - 6.1, 6.6 * deep + 2.4, 9.4, 8.2), 3);
+      if (sleeve && h < 16) d = melt(d, B.legD(f, h, r) - 3 + Math.max(0, h - 1) * 0.5, 5);
+      const [ad, ax] = B.armAt(h, r); d = melt(d, slice(arm, ad, ax, f, 6.4 * arms + 1.2) + tight(ad), h > 33 ? 6 : 4);
+      if (d > 2.5) return d;
+      const low = gently((26 - h) / 20), pit = Math.exp(-(((r - S + 1) / 6) ** 2) - ((h - 32) / 8) ** 2), elbow = ad > 8 ? Math.exp(-(((ad - 29) / 9) ** 2)) + (loose ? Math.exp(-(((ad - 45) / 5) ** 2)) : 0) : 0;
+      return d - (0.03 + low * 0.2) * wave(f, h, r) * (sleeve ? 1 : 0.6) - pit * 0.3 * Math.sin(r * 0.62 - h * 0.7) - elbow * 0.26 * Math.sin(ad * 1.25 + f * 0.6 + Math.sin(f * 0.8));
+    };
+    const hole = sleeve ? 7.5 : 9.2, strap = (f, h, r) => r / (0.4 + wide * 0.6) - (12.6 + Math.max(0, 33 - h) * 0.75), marks = shirt.band ? [H(shirt.band[1]), H(shirt.band[2])] : [];
+    const cuts = [(f, h, r) => h > 36 ? ring(f, r) - hole : 5, (f, h, r) => h > 36 ? ring(f, r) - hole - 1 : 5, H(hem), H(hem + (loose ? 4 : 0.9)), ...marks, ...(sleeve ? [A(sleeveEnd), A(cuff)] : [strap, (f, h, r) => strap(f, h, r) + 0.9])];
+    const keep = p => !(p.h > 36 && ring(p.f, p.r) < hole) && p.h > hem && !(sleeve ? p.am > 0.4 && p.ad > sleeveEnd : strap(p.f, p.h, p.o) > 0) || (p.am > 0.4 && sleeve && p.ad < sleeveEnd);
+    const camoAt = p => p.am > 0.6 ? camoUV(1, 2)(p.ad / 56, Math.atan2(p.f, p.ax) / 6.2832 + 0.5) : camoUV(2, 2)((p.h + 10) / 58, Math.atan2(p.f, p.r) / 6.2832 + 0.5);
+    const box3 = [[-19 * deep * F.type.chest - 2, sleeve ? Math.min(hem, 41 - sleeveEnd * long * ARM0[0] - 9) : hem - 3, 0], [19 * deep * F.type.chest + 2, 56, sleeve ? S + sleeveEnd * long * ARM0[1] + 12 : S + 8]];
+    hanging = !!sleeve;
+    add('shirt' + cfg.shirt, cloth, ...box3, cuts, p => {
+      if (!keep(p)) return null;
+      if ((p.h > 36 && ring(p.f, p.r) < hole + 1) || (sleeve ? p.am > 0.4 && p.ad > cuff : strap(p.f, p.h, p.o) > -0.9) || (loose && p.h < hem + 4 && p.am < 0.3)) return edge;
+      return shirt.band && p.am < 0.35 && p.h >= shirt.band[1] && p.h < shirt.band[2] ? mat(shirt.band[0], 0.12) : base;
+    }, camo ? camoAt : null);
+    if (shirt.print) {                           // the number, front and back
+      const w = 7.4, lowH = 20, high = 34;
+      for (const way of [1, -1]) add('print' + cfg.shirt + way, cloth, [way > 0 ? 0 : box3[0][0], 16, 0], [way > 0 ? box3[1][0] : 0, 38, 10], [(f, h, r) => r - w, H(lowH), H(high)], p => p.o < w && p.h > lowH && p.h < high && p.f * way > 3 ? mat('#ffffff', 0.1) : null, p => [0.5625 + 0.125 * (0.5 - way * p.r / w / 2), 0.13 + 0.115 * (1 - (p.h - lowH) / (high - lowH))], 0.28);
+    }
+  }
+
+  hanging = false;
+
+  // shorts, sweatpants and jeans
+  if (!godz) {
+    const cloth = don ? mat('#d0101e', 0.14) : pants.camo ? mat('#ffffff', 0.1) : mat(pants.color, 0.12), hem3 = mat(pants.trim[0], 0.12), waist3 = mat(pants.trim[1], 0.15), white = mat('#ffffff', 0.1), black = mat('#0a0a0b', 0.12), jean = pants.jean;
+    const end = longs ? (jean ? 69.5 : 68) : 25.5, cuff = longs ? (jean ? 68.6 : 64) : 23.6, leg = column(LEG, 0, 74, s => { for (let i = 0; i < 4; i++) s[i] *= legs; });
+    if (longs) hang(leg, 8, jean ? 0.055 : 0.07, jean ? 0.8 : 1.3); else { hang(leg, 8, 0, 1.1); for (let i = 0; i <= leg.last; i++) for (let k = 0; k < 4; k++) leg.out[i * 4 + k] += Math.min(1.7, i / PER * 0.07) * (k === 1 ? 0.5 : 1); }
+    const seat = column(TORSO, -14, 64, F.sizes); for (let i = 0; i < seat.out.length; i++) seat.out[i] += 0.55 + 0.75 * gently(((i >> 2) / PER - 13) / 4);
+    const shape = (f, h, r) => {
+      const [ld, lx] = B.legAt(h, r); let d = melt(slice(seat, h, r, f - B.mid(h), 7), slice(leg, ld, lx, f, 9) + (longs && !jean ? gently((ld - 61) / 4) * 2.2 * (1 - gently((ld - 66) / 3) * 0.2) : 0), 4.5);
+      if (h < 8) d = melt(d, egg(f + 4.7 * deep, h + 6.5, r / wide - 6.1, 6.6 * deep + 0.9, 8, 7.2), 3.5);
+      if (d > 2.5) return d;
+      const a = Math.atan2(f, lx), knee = Math.exp(-(((ld - 37) / 7) ** 2)), low = longs ? Math.exp(-(((ld - 60) / 6) ** 2)) : 0, crotch = Math.exp(-(((h + 9) / 5) ** 2) - (r / 9) ** 2) * (f > 0 ? 1 : 0.15);
+      return d - 0.22 * Math.sin(a * 3 + ld * 0.16) * gently((ld - 6) / 8) - (longs ? knee * 0.16 * Math.sin(ld * 0.95 + a * 1.9 + Math.sin(a * 3)) + low * (jean ? 0.2 : 0.26) * Math.sin(ld * 1.2 + Math.sin(a * 2) * 1.6) : 0.3 * gently((ld - 10) / 12) * Math.sin(a * 5 + 0.7)) - crotch * 0.45 * Math.sin(r * 0.95 + h * 1.05);
+    };
+    const levels = don ? [18, 18.9, 20.2, 21.1, 22.4, 23.3] : [], bands = [3, 4.4, 6, 7.6], rows = pants.stripe ? [(f, h, r) => f - 1.3, (f, h, r) => f + 1.3] : [];
+    add(['pants', cfg.pants, !!sleeve].join(), shape, [-19 * deep, -1 - (end + 3) * LEG0[0] - 3, 0], [19 * deep, 11, longs ? 38 : 30], [L(end), L(cuff), ...levels.map(L), ...(sleeve ? [H(-4)] : bands.map(H)), ...rows], p => {
+      if (p.h > (sleeve ? -4 : 7.6) || (p.h < -5 && p.ld > end)) return null;
+      if (p.h > 3) return don ? (p.h > 6 || p.h < 4.4 ? white : black) : longs || p.h > 6 || p.h < 4.4 ? waist3 : cloth;
+      if (don && p.h < -8) { for (const [from, to, m] of [[18, 18.9, black], [18.9, 20.2, white], [21.1, 22.4, white], [22.4, 25.5, black]]) if (p.ld > from && p.ld < to) return m; return cloth; }
+      if (p.h < -8 && p.ld > cuff) return hem3;
+      if (pants.stripe && Math.abs(p.f) < 1.3 && p.lx > 0 && p.o > 8) return mat(pants.stripe, 0.2);
+      return cloth;
+    }, pants.camo ? p => p.h > -6 ? camoUV(2, 1)((p.h + 14) / 22, Math.atan2(p.f, p.r) / 6.2832 + 0.5) : camoUV(1, 4)(p.ld / 70, Math.atan2(p.f, p.lx) / 6.2832 + 0.5) : null);
+    if (don) add('just don', shape, [0, -22, 0], [19 * deep, 0, 16], [H(-8), H(-14.4), (f, h, r) => r - 12.4], p => p.f > 2 && p.h < -8 && p.h > -14.4 && p.o < 12.4 ? white : null, p => [0.5 + (0.02 + (0.5 - p.r / 24.8) * 0.96) / 4, (0.02 + (1 - (p.h + 14.4) / 6.4) * 0.44) / 4], 0.3);
+  }
+  return { parts, F, owed };
+}
+let bodySize = '';
+function bodySkinNow() {
+  const size = [build.weight, build.height, build.wing, makerRow().body || build.body].join(), key = [size, cfg.tone, cfg.shirt, cfg.pants, cfg.sleeves, cfg.tattoos].join(), fine = detail >= 1 ? 1.25 : 1.8, now = performance.now();
+  if (key !== bodyKey) {
+    const sliding = bodySkin && size !== bodySize && now - bodyBuilt < 900;      // sliding through sizes: rough now, sharp once you stop
+    bodySkin = sculpt(sliding ? 2.6 : fine); bodySkin.cell = sliding ? 2.6 : fine; bodyKey = key; bodySize = size; bodyBuilt = performance.now();
+  } else if ((bodySkin.cell > fine || bodySkin.owed) && now - bodyBuilt > 350) { bodySkin = sculpt(fine, 1); bodySkin.cell = fine; }      // one piece a frame
+  return bodySkin;
+}
+// ---- Joints. A bone is 12 numbers: a turn (3 rows) and a move
+const turned = (m, p) => [m[0] * p[0] + m[1] * p[1] + m[2] * p[2], m[3] * p[0] + m[4] * p[1] + m[5] * p[2], m[6] * p[0] + m[7] * p[1] + m[8] * p[2]];
+const times = (a, b) => { const m = []; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) m.push(a[i * 3] * b[j] + a[i * 3 + 1] * b[3 + j] + a[i * 3 + 2] * b[6 + j]); return m; };
+const about = ([x, y, z], q) => { const c = Math.cos(q), s = Math.sin(q), k = 1 - c; return [c + x * x * k, x * y * k - z * s, x * z * k + y * s, y * x * k + z * s, c + y * y * k, y * z * k - x * s, z * x * k - y * s, z * y * k + x * s, c + z * z * k]; };
+const pin = (m, from, to) => { const p = turned(m, from); return [...m, to[0] - p[0], to[1] - p[1], to[2] - p[2]]; };
+function limbBones(base, root0, root, u0, mid, tip, back, len, twists) {      // base: how the body turns. back: where the elbow points (or away from the knee)
+  const u = V.unit(V.sub(mid, root)), w = V.unit(V.sub(tip, mid)), d = V.unit(V.sub(tip, root)), hinge = V.unit(V.cross(d, back));
+  const front = V.cross(u, hinge), out = [], now = turned(base, u0), axis = V.cross(now, u), bend = Math.atan2(Math.hypot(...axis), V.dot(now, u)), ax = V.unit(axis);
+  const swing = q => times(about(ax, bend * q), base), full = swing(1), faced = turned(full, [1, 0, 0]);
+  const twist = Math.atan2(V.dot(V.cross(faced, front), u), V.dot(faced, front)), spun = q => times(about(u, twist * q), full);
+  if (twists) out.push(pin(swing(0.5), root0, root), pin(full, root0, root), pin(spun(0.33), root0, root), pin(spun(0.67), root0, root));
+  else out.push(pin(times(about(u, twist * 0.5), swing(0.5)), root0, root));
+  const upper = spun(1), mid0 = V.add(root0, V.mul(u0, len)), fold = Math.atan2(V.dot(V.cross(u, w), hinge), V.dot(u, w));
+  out.push(pin(upper, root0, root), pin(times(about(hinge, fold * 0.5), upper), mid0, mid), pin(times(about(hinge, fold), upper), mid0, mid));
+  return out;
+}
+function placeBody(skin, bones, flex) {
+  const flat = new Float32Array(bones.length * 12); bones.forEach((b, i) => b && flat.set(b, i * 12));
+  const m = new Float32Array(12), d = mesh.data;
+  for (const part of skin.parts) {
+    const { data, index, bone, mix } = part, base = mesh.n; let o = base * 13; d.set(data, o);
+    for (let i = 0; i < part.n; i++, o += 13) {
+      const a = bone[i] * 12, t = mix[i], k = i * 13, puff = flex ? part.flex[i] * flex : 0;
+      if (t > 0.002) for (let q = 0; q < 12; q++) m[q] = flat[a + q] + (flat[a + 12 + q] - flat[a + q]) * t; else for (let q = 0; q < 12; q++) m[q] = flat[a + q];
+      const nx = data[k + 3], ny = data[k + 4], nz = data[k + 5], x = data[k] + nx * puff, y = data[k + 1] + ny * puff, z = data[k + 2] + nz * puff;
+      d[o] = m[0] * x + m[1] * y + m[2] * z + m[9]; d[o + 1] = m[3] * x + m[4] * y + m[5] * z + m[10]; d[o + 2] = m[6] * x + m[7] * y + m[8] * z + m[11];
+      const X = m[0] * nx + m[1] * ny + m[2] * nz, Y = m[3] * nx + m[4] * ny + m[5] * nz, Z = m[6] * nx + m[7] * ny + m[8] * nz, l = Math.sqrt(X * X + Y * Y + Z * Z) || 1;
+      d[o + 3] = X / l; d[o + 4] = Y / l; d[o + 5] = Z / l;
+    }
+    for (let i = 0; i < index.length; i++) mesh.index[mesh.i + i] = index[i] + base;
+    mesh.n += part.n; mesh.i += index.length;
+  }
+}
+
 // ---- Turn the pose into a dressed body
+const HEAD_SIZE = 0.9;
 function buildBody() {
   mesh.n = 0; mesh.i = 0;
   const type = bodyType(), pose = pose3(), wide = girth(), thick = limb(), long = armLength(), jersey = cfg.shirt !== 'None';
-  const bare = inked() ? INK3 : mat(skinTone(), 0.3, 0.3), cl = Math.cos(pose.lean), sl = Math.sin(pose.lean);
+  const plain = inked() ? INK3 : mat(skinTone(), 0.3, 0.3), art = artInk(), bare = plain, paper = mat('#ffffff', 0.3, 0.3), shirt = SHIRTS[cfg.shirt], cl = Math.cos(pose.lean), sl = Math.sin(pose.lean);
   const cr = Math.cos(pose.roll || 0), sr = Math.sin(pose.roll || 0), cw = Math.cos(pose.twist || 0), sw = Math.sin(pose.twist || 0);
   const torso = (f, h, r) => {                   // torso space turns, leans forward and tips sideways from the hips
     const f2 = f * cw - r * sw, r2 = f * sw + r * cw, up = h * cl - f2 * sl;
@@ -2479,29 +2976,21 @@ function buildBody() {
   };
   const right = V.sub(torso(0, 0, 1), torso(0, 0, 0));
 
-  // torso with chest, abs, shoulder blades and spine
-  const muscle = (n, c, s) => {
-    const x = c * n.a / wide, h = n.h, cutIn = type.cut, front = Math.max(0, s), back = Math.max(0, -s), fit = jersey ? 0.45 : 1;
-    let k = 0;
-    for (const e of [1, -1]) {
-      k += front * (2.5 * bump(x, h, e * 6.4, 36, 5, 4.6) - 0.9 * bump(x, h, e * 6, 29.6, 5, 1.5));
-      for (const row of [6, 13.5, 21]) k += front * 1.15 * bump(x, h, e * 3.1, row, 2.2, 2.7);
-      k += back * (1.5 * bump(x, h, e * 7, 37, 4, 6) + 0.9 * bump(x, h, e * 4, 14, 2.5, 10));
-    }
-    k -= front * 0.9 * bump(x, h, 0, 26, 0.9, 16) + back * 1.2 * bump(x, h, 0, 24, 1.4, 20);
-    return k * fit * cutIn + (jersey ? 0.7 : 0);
-  };
-  const top = jersey ? mat('#2f62ff', 0.12) : bare;
-  const shape = h => type.waist + (type.chest - type.waist) * clamp((h - 8) / 22, 0, 1);
-  const ring = (h, a, b, f = 0, m = top) => ({ p: torso(f, h, 0), a: a * wide * shape(h), b: b * (0.5 + wide / 2) * (0.35 + shape(h) * 0.65), h, m });
-  tube(smooth([ring(-5, 11.5, 8.5), ring(2, 12, 8.3), ring(10, 11.4, 7.6), ring(20, 12.8, 8.2, 0.4), ring(30, 15, 9.2, 0.8),
-    ring(38, 16.2, 9.3, 0.6), ring(44, 14.6, 7.8, 0), jersey ? ring(47, 7.8 / wide ** 0.5, 7.2, -0.3) : ring(48.5, 9.5, 6.2, -0.4)], 5), 44, right, muscle, !jersey);
+  const sculpted = bodySkinNow(), build3 = sculpted.F, joints = [], cloth0 = jersey && mat(shirt.camo ? '#59633a' : shirt.color, shirt.gloss || 0.1);
+  const shape = build3.shape, ring = (h, a, b, f, m) => ({ p: torso(f, h, 0), a: a * wide * shape(h), b: b * (0.5 + wide / 2) * (0.35 + shape(h) * 0.65), h, m });
   const N = (h, a, f) => ({ p: torso(f, h, 0), a: a * (0.5 + headWide() / 2), b: a, m: bare });
-  tube([N(44, 7 + thick, -0.6), N(49, 5.8 * thick, -0.2), N(54, 5.2 * thick, 0.6), N(60, 5.1 * thick, 1.4)], 16, right, null, false);
+  // how the chest and hips are turned; the hips only lean half as far, so the back curves
+  const turnOf = (q, w = 1) => { const c = Math.cos(pose.lean * q), n = Math.sin(pose.lean * q), a = Math.cos((pose.twist || 0) * w), b = Math.sin((pose.twist || 0) * w), e = Math.cos((pose.roll || 0) * q), g = Math.sin((pose.roll || 0) * q); return [a * c, n, -b * c, -a * n * e - b * g, c * e, b * n * e - a * g, b * e - a * n * g, c * g, a * e + b * n * g]; };
+  const chestTurn = turnOf(1), hipTurn = turnOf(0.45, 0.4), chestBone = pin(chestTurn, [0, 0, 0], pose.hip), hipBone = pin(hipTurn, [0, 0, 0], pose.hip);
+  if (shirt?.hood) {                               // hood lying on the back, and a thick collar
+    tube(smooth([-1, -0.6, 0, 0.6, 1].map(q => ({ p: torso(-6.5 - 3.4 * (1 - q * q), 46.5 - 3 * (1 - q * q), q * 10), a: 2.6 + 1.9 * (1 - q * q), b: 3 + 2.6 * (1 - q * q), m: cloth0 })), 4), 14, [0, 1, 0]);
+    tube([N(44, 6, -1.6), N(47, 7.2, -1.4), N(49.6, 7.2, -0.7), N(50.6, 6.7, -0.4), N(50.6, 5.7, -0.4)].map(q => ({ ...q, m: cloth0 })), 20, right, null, false);
+  } else if (shirt?.sleeve === 1) tube([N(43, 7.6, 0.2), N(47, 7.6, 0), N(51, 7, 0.3), N(51.4, 6, 0.3)].map(q => ({ ...q, m: mat(shirt.cuff, 0.12) })), 20, right, null, false);
 
   // arms
   for (const side of [1, -1]) {
-    const S = torso(0, 41, side * 16 * wide * type.chest);
+    const bare = halfInk() && side === 1 ? INK3 : plain;
+    const S0 = [0, 41, side * build3.S], raise = pose.windArm !== undefined ? 0 : clamp((pose.hands[side][1] - 128) / 45, 0, 1), S = torso(0, 41 + raise * 2.5, side * (build3.S - raise));      // shoulders come up with the arms
     let hand = pose.hands[side], hint = pose.elbows[side];
     const up = 29 * long, fore = 27 * long;
     if (pose.windArm !== undefined) {
@@ -2509,11 +2998,8 @@ function buildBody() {
       else hand = V.add(S, [pose.reachArm[0] * long, pose.reachArm[1] * long, 5]);
     }
     const [E, W] = bend3(S, hand, up, fore, hint), u = V.unit(V.sub(E, S)), w = V.unit(V.sub(W, E));
-    const flex = side === 1 && pose.flex || 0, A = t => V.mix(S, E, t), B = t => V.mix(E, W, t);
-    const R = (p, a, b = a) => ({ p, a: a * thick * type.arms, b: b * thick * type.arms, m: bare });
-    const bicep = V.mul(w, flex * 2.6);
-    tube(smooth([R(V.add(S, V.mul(u, -1)), 5), R(A(0.14), 6.7), R(A(0.34), 6.2), R(V.add(A(0.58), bicep), 5.7 + flex * 1.9), R(A(0.84), 4.7), R(E, 4.5),
-      R(B(0.2), 5.2), R(B(0.42), 4.8), R(B(0.75), 3.5), R(W, 2.9, 3.1)], 3), 16, Math.abs(u[0]) > 0.8 ? [0, 1, 0] : [1, 0, 0]);
+    joints[side > 0 ? 4 : 13] = chestBone;
+    limbBones(chestTurn, S0, S, [0, -ARM0[0], side * ARM0[1]], E, W, hint, build3.up, true).forEach((b, i) => { joints[(side > 0 ? 5 : 14) + i] = b; });
     // hand: palm, four fingers and a thumb
     let dir = w;
     if (side === 1 && pose.snap) dir = V.unit([0.9, -0.55, 0]); else if (pose.palm === side) dir = pose.fingers || V.unit([0.85, -0.45, 0]);
@@ -2534,28 +3020,27 @@ function buildBody() {
   if (pose.prop) buildProp(pose.prop, pose.tip);
 
   // legs, shorts or pants, sleeves and shoes
-  const godz = cfg.pants === 'Godz Pants', don = cfg.pants === 'Just Don Shorts';
-  const cloth = godz ? mat('#f7f2ea', 0.16) : don ? mat('#d0101e', 0.14) : mat('#1f3fb5', 0.14), white = mat('#ffffff', 0.1), black = mat('#0a0a0b', 0.12);
-  const [tint, legsOn] = cfg.sleeves.split(' '), thighs = {};
+  const godz = cfg.pants === 'Godz Pants', pants = PANTS[cfg.pants], longs = pants.long && !godz, cloth = mat('#f7f2ea', 0.16), hem3 = mat(pants.trim[0], 0.12);
+  const [tint, legsOn] = cfg.sleeves.split(' ');
   for (const side of [1, -1]) {
+    const bare = halfInk() && side === 1 ? INK3 : plain;
     const foot = pose.feet[side], cp = Math.cos(foot.pitch), sp = Math.sin(foot.pitch);
     const ct = Math.cos(foot.turn || 0), st = Math.sin(foot.turn || 0), right = [-st, 0, ct];      // toes can point outward
     const sole = (f, h) => { const q = 11 + (f - 11) * cp + h * sp; return [foot.p[0] + q * ct, foot.p[1] + (11 - f) * sp + h * cp, foot.p[2] + q * st]; };      // pivots on the ball of the foot
     const [hip, K, A] = legLine(pose, side, sole(0, 8), foot.knee);
-    thighs[side] = [hip, K];
     const T = t => V.mix(hip, K, t), C = t => V.mix(K, A, t), calf = V.mul([-1, 0, 0], 1.3);
     const stout = thick * type.legs, L = (p, a, b = a, m = bare) => ({ p, a: a * stout, b: b * stout, m });
-    const leg = (from, grow, m) => {
-      const keys = [[T(0), 9.2, 9.6], [T(0.3), 9, 9.6], [T(0.65), 7.6, 8.2], [T(0.88), 6.1, 6.6], [K, 5.7, 6.4], [C(0.12), 5.4, 5.8],
-        [V.add(C(0.32), calf), 6, 6.6], [V.add(C(0.55), V.mul(calf, 0.6)), 4.9, 5.2], [C(0.82), 3.5, 3.8], [C(0.97), 2.8, 3.1]];
-      tube(smooth(keys.slice(from).map(([p, a, b]) => L(p, a + grow, b + grow, m)), 3), 18, right, null, from === 0);
-    };
-    const socks = !godz && (legsOn === '(Both)' || (legsOn === '(One)' && side === 1));      // the Godz pants always show bare ankles
-    leg(godz ? 6 : 2, 0, bare);                    // only what shows below the pants
+    const thighTop = V.add(pose.hip, [0, -1, side * 6.6 * wide]), backward = V.mul(foot.knee || [1, 0.1, side * 0.16], -1);
+    joints[side > 0 ? 22 : 28] = hipBone;
+    limbBones(hipTurn, [0, -1, side * build3.hipR], thighTop, [0, -LEG0[0], side * LEG0[1]], K, A, backward, THIGH, false).forEach((b, i) => { joints[(side > 0 ? 23 : 29) + i] = b; });
+    const plumb = turned(hipTurn, [0, -1, 0]), now = V.unit(V.sub(K, hip)), lean = V.cross(plumb, now), tail = side > 0 ? 33 : 35;      // shirt tail
+    joints[tail] = hipBone; joints[tail + 1] = pin(times(about(V.unit(lean), Math.atan2(Math.hypot(...lean), V.dot(plumb, now))), hipTurn), [0, -1, side * build3.hipR], thighTop);
+    const socks = !godz && !longs && (legsOn === '(Both)' || (legsOn === '(One)' && side === 1));      // the Godz pants always show bare ankles
     const sock = { Gold: GOLD, Black: mat('#111114', 0.55), White: mat('#f2f4f8', 0.35) }[tint];
-    if (socks) leg(3, 0.6, sock);
     if (socks) tube([L(C(0.94), 4.1, 4.3, sock), L(V.add(A, [0, -2.6, 0]), 3.7, 3.9, sock)], 14, right, null, false);
-    if (godz) {                                    // straight pleated legs that bunch at mid-calf over a smooth cuff, bare below
+    if (longs) {
+      if (pants.camo) for (const q of [0.45, 0.62]) tube([-1, 1].map(e => ({ p: V.add(T(q), V.add(V.mul(right, side * 10.2 * stout), [e * 3, 0, 0])), a: 1.3, b: 3, m: hem3 })), 8, right);      // cargo pockets
+    } else if (godz) {                                    // straight pleated legs that bunch at mid-calf over a smooth cuff, bare below
       const pleat = (n, c, s) => {
         const a = Math.atan2(s, c), h = n.h, bunch = Math.exp(-(((h - 58) / 6) ** 2));
         return 0.42 * Math.sin(a * 6 + h * 0.035) * (0.45 + 0.55 * Math.cos(h * 0.07) ** 2) + bunch * 0.4 * Math.sin(a * 11 + 0.6) + 0.22 * Math.sin(h * 0.5 + a * 2) * bunch;
@@ -2565,51 +3050,36 @@ function buildBody() {
       tube(smooth([G(T(0.02), 7.6, 0), G(T(0.22), 9.2, 9), G(T(0.6), 8.7, 24), G(V.add(T(0.86), [-0.6, 0, 0]), 8.3, 33), G(drape(0.14, -0.9), 8.2, 45), G(drape(0.34, -0.8), 8.3, 53), G(drape(0.46, -0.8), 7.6, 59), G(drape(0.52), 6.5, 63), G(drape(0.55), 5.6, 65)], 5), 36, right, pleat, false);
       const seam = mat('#c9bfb0', 0.05);
       tube([L(drape(0.519), 3.5, 3.7, seam), L(drape(0.52), 6.75, 7.05, seam), L(drape(0.527), 6.65, 6.95, cuff), L(drape(0.6), 6.1, 6.4, cuff), L(drape(0.67), 5.75, 6.05, cuff), L(drape(0.675), 4.2, 4.4, cuff)], 22, right, null, false);
-    } else {
-      if (don) tube([L(T(0.45), 9.4, 9.8, black), L(T(0.65), 8.3, 8.9, black), L(T(0.84), 7.1, 7.6, black)], 18, right, null, false);
-      const flare = 10.8, Q = (t, a, m) => L(T(t), a, a * 1.02, m);
-      tube([Q(0.02, 8, cloth), Q(0.2, 9.6, cloth), Q(0.5, flare, cloth), ...(don
-        ? [Q(0.501, flare, black), Q(0.525, flare, black), Q(0.526, flare, white), Q(0.565, flare, white), Q(0.566, flare, cloth), Q(0.6, flare, cloth), Q(0.601, flare, white), Q(0.625, flare, white), Q(0.626, flare, black), Q(0.65, flare, black)]
-        : [Q(0.6, flare, cloth), Q(0.601, flare, white), Q(0.65, flare, white)]), Q(0.65, flare - 1.6, black)], 22, right, (n, c, s) => 0.25 * Math.sin(c * 5 + s * 3), false);
     }
     // shoe: sole, upper and collar
-    const gold = cfg.shoes === 'Gold Loafers', red = cfg.shoes === 'Black & Red';
-    const upper = gold ? GOLD : red ? mat('#0c0c0e', 0.4) : mat('#f3f5f9', 0.25), under = gold ? DARK_GOLD : red ? mat('#e01c30', 0.3) : mat('#c3cad6', 0.15);
+    const gold = cfg.shoes === 'Gold Loafers', shiny = cfg.shoes === 'Gold Sneakers', boots = cfg.shoes === 'Combat Boots', kicks = SHOES[cfg.shoes];
+    const upper = gold || shiny ? GOLD : mat(kicks[0], 0.3), under = gold ? DARK_GOLD : mat(kicks[1], 0.25), lace = mat(kicks[2], 0.1);
     const F = (f, h, a, b, m) => ({ p: sole(f, h), a, b, m });
     if (gold) loafer(sole, socks ? sock : bare, K, stout, right);
     else {
-      tube(smooth([F(-5, 1.3, 3.4, 1.3, under), F(1, 1.3, 3.9, 1.3, under), F(8, 1.2, 4.5, 1.2, under), F(14, 1.3, 4.2, 1.3, under), F(17.5, 1.6, 2.6, 1.1, under)], 2), 14, right);
-      tube(smooth([F(-4.6, 4.2, 3, 2.8, upper), F(0, 4.8, 3.6, 3.8, upper), F(6, 4.2, 4, 3.2, upper), F(12, 3.3, 3.9, 2.2, upper), F(16.3, 2.7, 2.4, 1.4, upper)], 3), 16, right);
+      tube(smooth([F(-5.4, 1.7, 3.5, 1.7, under), F(1, 1.6, 4, 1.6, under), F(8, 1.5, 4.7, 1.5, under), F(13.5, 1.6, 4.7, 1.6, under), F(17, 2, 3.7, 1.6, under), F(18.4, 2.4, 2, 1.2, under)], 3), 18, right);
+      tube(smooth([F(-4.7, 5, 3.2, 3.6, upper), F(0, 5.6, 3.7, 4.5, upper), F(6, 5, 4.1, 3.9, upper), F(11.5, 4.1, 4.4, 2.8, upper), F(15.5, 3.7, 3.8, 2.2, upper), F(17.4, 3.4, 2.4, 1.6, upper)], 4), 18, right);
     }
     if (!gold) {
       const up = V.unit(V.sub(K, A)), cuffAt = (d, a, b) => ({ p: V.add(A, V.mul(up, d)), a: a * stout, b: b * stout, m: upper });      // collar follows the ankle
-      tube(smooth([F(0.2, 4.6, 4, 4.8, upper), cuffAt(0, 4.3, 4.8), cuffAt(2.4, 4.5, 4.9), cuffAt(4.4, 4.7, 5.1), cuffAt(4.6, 3.3, 3.6)], 2), 16, right, null, false);
-      for (let i = 0; i < 4; i++) tube([-2.2, 0, 2.2].map(r => ({ p: V.add(sole(3 + i * 2.2, 8.2 - i * 0.95), [right[0] * r, r ? 0 : 0.5, right[2] * r]), a: 0.45, b: 0.45, m: red ? under : mat('#aeb6c4', 0.1) })), 5, [0, 1, 0]);
+      tube(smooth([F(0.2, 4.6, 4, 4.8, upper), cuffAt(0, 4.3, 4.8), cuffAt(2.4, 4.5, 4.9), ...(boots ? [cuffAt(6, 5.6, 6), cuffAt(10.5, 6.2, 6.6), cuffAt(10.8, 4, 4.3)] : [cuffAt(4.4, 4.7, 5.1), cuffAt(4.6, 3.3, 3.6)])], 2), 16, right, null, false);
+      for (const e of [1, -1]) tube(smooth([[-3.2, 6.6, 3.5], [1.5, 4.6, 4], [6, 4.2, 4.25], [10.5, 5.4, 4.2]].map(([f, h, o], i) => ({ p: V.add(sole(f, h), V.mul(right, e * o)), a: 0.35, b: [0.4, 0.8, 0.8, 0.4][i], m: lace })), 3), 6, right);      // side stripe
+      for (let i = 0; i < 4; i++) tube([-2.2, 0, 2.2].map(r => ({ p: V.add(sole(3 + i * 2.2, 9.2 - i * 0.85), [right[0] * r, r ? 0 : 0.5, right[2] * r]), a: 0.45, b: 0.45, m: lace })), 5, [0, 1, 0]);
     }
   }
   // seat and waistband
   if (godz) tube(smooth([ring(-17, 5, 5, 0, cloth), ring(-13, 13.6, 9.6, 0, cloth), ring(-8.5, 16.6, 11.2, 0, cloth), ring(-3, 16.2, 11.2, 0, cloth), ring(2, 14.4, 10.2, 0, cloth)], 4), 40, right, null, false);
-  else tube(smooth([ring(-13, 6, 5.5, 0, cloth), ring(-10.5, 13, 9.6, 0, cloth), ring(-6, 15.2, 10.8, 0, cloth), ring(0, 14.2, 10.2, 0, cloth), ring(4, 13, 9.4, 0, cloth)], 3), 34, right, null, false);
   if (godz) {                                      // tall satin gold band sitting on the hips
     const satin = mat('#c08d2c', 0.5, 1), edge = mat('#8f6518', 0.5, 1);
     tube([[-2.4, 15.2, 10.6, edge], [-2.2, 16.1, 11.5, edge], [-1.6, 16.1, 11.5, satin], [2, 15.3, 11, satin], [5.4, 14.2, 10.2, satin], [6, 14, 10, edge], [6.2, 11, 7.4, edge]].map(([h, a, b, m]) => ring(h, a, b, 0, m)), 34, right, null, false);
   }
-  const band = don ? [white, black, white] : [white, cloth, white];
-  if (!godz) tube([[3, 0], [4.4, 0], [4.41, 1], [6, 1], [6.01, 2], [7.4, 2]].map(([h, i]) => ring(h, 13.2, 9.6, 0, band[i])), 30, right, null, false);
-
-  // printed logos, curved around the front of the body
-  const decal = (mid, tallness, w, a, b, rect) => surface(3, 15, false, (i, j) => {
-    const t = Math.PI / 2 + (j / 14 - 0.5) * w;
-    return torso(Math.sin(t) * b, mid + (i - 1) * tallness / 2, Math.cos(t) * a);
-  }, () => mat('#ffffff', 0.1), (i, j) => [rect[0] + (1 - (1 - j / 14)) * rect[2], rect[1] + (1 - i / 2) * rect[3]]);
-  if (don) surface(3, 21, false, (i, j) => {       // Just Don runs across both legs of the shorts
-    const x = (0.5 - j / 20) * 24 * wide, [hip, K] = thighs[x >= 0 ? 1 : -1], c = V.mix(hip, K, 0.2 + (1 - i) * 0.12), d = V.unit(V.sub(K, hip));
-    const out = Math.sqrt(Math.max(9, (10.7 * thick) ** 2 - (x - c[2]) ** 2)) + 0.5;     // sits on the front of each thigh
-    const seat = pose.hip[0] + 11.6 * (0.5 + wide / 2) - x * x * 0.03;
-    return [Math.max(c[0] - d[1] * out, seat), c[1] + d[0] * out, x];
-  }, () => white, (i, j) => [0.5 + (0.02 + j / 20 * 0.96) / 4, (0.02 + (1 - i / 2) * 0.44) / 4]);
-  if (jersey) decal(27, 14, 1.35, 15.4 * wide, 11.8 * (0.5 + wide / 2), [0.5625, 0.13, 0.125, 0.115]);
-
+  if (cfg.neck === 'Gold Chain' || cfg.neck === 'Dog Tags') {
+    const tags = cfg.neck === 'Dog Tags', m = tags ? mat('#c9d0da', 0.9, 1) : GOLD, deep = 0.5 + wide / 2, drop = tags ? 17 : 14, pad = jersey ? 1.6 : 0.6;
+    const spot = q => { const c = Math.cos(q), s = Math.sin(q), f = Math.max(0, s); return torso(s > 0 ? s * (10.7 * deep * (0.35 + type.chest * 0.65) + pad + 0.7) : s * 7.4, 48.5 - f ** 1.6 * drop, c * 8.6 * wide * (1 - f * 0.15)); };
+    tube(Array.from({ length: 33 }, (_, i) => ({ p: spot(i / 32 * Math.PI * 2), a: tags ? 0.35 : 0.8 + (i % 2) * 0.25, b: tags ? 0.35 : 0.8 + (i % 2) * 0.25, m })), 7, [0.2, 1, 0.1], null, false);
+    const low = torso(10.7 * deep * (0.35 + type.chest * 0.65) + pad + 1.2, 48.5 - drop - 2.4, 0);
+    if (tags) for (const e of [-1, 1]) ball3(V.add(low, [e * 0.3, -e * 0.8, e * 1.1]), [0.5, 2.3, 1.3], m); else ball3(low, [0.9, 2.6, 2.4], m, 12);
+  }
   if (cfg.neck === 'Pharaoh Collar') {
     surface(14, 40, true, (i, j) => {              // lies over the shoulders and dips to a point on the chest
       const t = i / 13, q = j / 40 * Math.PI * 2, c = Math.cos(q), s = Math.sin(q), front = Math.abs(s) ** 1.3;
@@ -2622,6 +3092,8 @@ function buildBody() {
   // head
   const tilt = pose.nod ?? pose.lean, ch = Math.cos(tilt), sh = Math.sin(tilt), neck = torso(1.8, BODY.head - BODY.hip, 0);      // the head can stay up while the body leans
   const headAt = (f, h, r) => [neck[0] + f * ch + h * sh, neck[1] + h * ch - f * sh, neck[2] + r], broad = headWide(), HR = (h, a, b, f, m) => ({ p: headAt(f, h, 0), a: a * broad, b, h, m });
+  const headTurn = [ch, sh, 0, -sh, ch, 0, 0, 0, 1], under = headAt(-1, -8, 0), headFrom = mesh.n;
+  joints[0] = hipBone; joints[1] = chestBone; joints[2] = pin(headTurn, [-0.8, 57, 0], headAt(-2.6, -8, 0));
   placeHead(headAt(0, 0, 0), ch, sh);
   const loop = (h, a, b, tilt, r, tallness, m) => surface(33, 8, true, (i, j) => {
     const t = i / 32 * Math.PI * 2, q = j / 8 * Math.PI * 2, c = Math.cos(t), s = Math.sin(t);
@@ -2645,8 +3117,75 @@ function buildBody() {
     tube([[10.6, 5], [12.4, 8], [11.2, 10.6], [12.2, 13], [14, 13.4]].map(([f, h], i) => ({ p: headAt(f, h, 0), a: [1.2, 1.1, 1.3, 1.7, 0.7][i], b: 0.9, m: GOLD })), 8, right);
     ball3(headAt(11.3, 5.4, 0), [1, 1.2, 1.2], mat('#1f86d8', 1), 8);
   } else {
-    if (cfg.hat !== 'None') loop(6.3, 8.25, 10.25, 0.3, 0.5, 1.6, cfg.hat === 'Headband' ? mat('#ff9f1f', 0.1) : mat('#1d1d23', 0.15));
+    if (BANDS[cfg.hat]) loop(6.3, 8.25, 10.25, 0.3, 0.5, 1.6, mat(BANDS[cfg.hat], 0.12));
+    const crown = (from, high, a, b, m, uv, wave) => tube(Array.from({ length: 15 }, (_, i) => { const t = i / 14, k = Math.sqrt(Math.max(0.002, 1 - (t * 0.995) ** 3.1)); return HR(from + t * high, a * k, b * k, -0.4, m); }), 34, right, wave || null, false, uv);
+    const brim = (way, long, m, droop = 1.2) => surface(8, 25, false, (i, j) => {        // way: 1 front, -1 back
+      const under = i > 3, out = (under ? 7 - i : i) / 3, q = (j / 24 - 0.5) * 2.5, c = Math.cos(q);
+      return headAt(way * (c * 9.6 + out * long * Math.max(0, c) ** 0.8) - 0.4, 5.9 - out * droop - (1 - c) * 0.9 - (under ? 0.45 : 0), Math.sin(q) * (8.9 + out * 0.4) * broad);
+    }, () => m);
+    const cap = CAPS[cfg.hat], tone = mat(HAT_COLORS[cfg.hat] || '#ffffff', 0.12);
+    if (cap) {
+      if (cap[0]) { crown(5.4, 9, 9, 10.8, cap[3] ? mat('#ffffff', 0.12) : mat(cap[0], 0.12), cap[3] ? camoUV(2, 1) : null); ball3(headAt(-0.4, 14.4, 0), [0.8, 0.5, 0.8], mat(cap[1], 0.12), 8); }
+      else loop(6.4, 8.6, 10.6, 0.2, 0.5, 1.7, mat('#12a5a0', 0.12));
+      if (cap[0]) loop(5.6, 8.9, 10.7, 0, 0.2, 0.5, mat(shade(cap[0], 0.7), 0.12));
+      brim(cap[2], 10, mat(cap[1], 0.15), 0.9);
+    } else if (cfg.hat === 'Beanie') { crown(5, 11.4, 9.3, 11, tone, null, (n, c, s) => 0.16 * Math.sin(Math.atan2(s, c) * 26)); loop(6.2, 9.3, 11, 0.1, 0.55, 1.9, mat('#6d1622', 0.1)); }
+    else if (cfg.hat === 'Durag') {
+      crown(5.6, 8.9, 8.5, 10.4, mat('#17171b', 0.75)); loop(6, 8.5, 10.4, 0.3, 0.35, 1, mat('#17171b', 0.75));
+      for (const e of [-1, 1]) tube(smooth([[-10.4, 5], [-12, 0], [-12.6, -7], [-12, -14]].map(([f, h], i) => ({ p: headAt(f, h, e * (0.8 + i * 0.7)), a: 1.3, b: 0.35, m: mat('#17171b', 0.75) })), 3), 8, right);
+    } else if (cfg.hat === 'Bucket Hat') {
+      crown(6, 8.8, 9.2, 11, tone);
+      surface(8, 40, true, (i, j) => { const under = i > 3, out = (under ? 7 - i : i) / 3, q = j / 40 * Math.PI * 2; return headAt(Math.sin(q) * (10.9 + out * 4) - 0.4, 6.4 - out * 3 - (under ? 0.4 : 0), Math.cos(q) * (9.1 + out * 4) * broad); }, () => tone);
+    } else if (cfg.hat === 'Gold Crown') {
+      surface(8, 60, true, (i, j) => { const inside = i > 3, up = (inside ? 7 - i : i) / 3, q = j / 60 * Math.PI * 2, peak = Math.abs((j / 60 * 10) % 1 - 0.5) * 2, r = inside ? -0.5 : 0; return headAt(Math.sin(q) * (10.8 + up * 0.9 + r) - 0.4, 6.4 + up * (3 + peak * 4.4), Math.cos(q) * (9 + up * 0.9 + r) * broad); }, () => GOLD);
+      loop(6.6, 9, 10.8, 0, 0.5, 0.7, DARK_GOLD);
+      for (let i = 0; i < 10; i++) { const q = i / 10 * Math.PI * 2; ball3(headAt(Math.sin(q) * 11.4 - 0.4, 8.6, Math.cos(q) * 9.5 * broad), [0.7, 0.8, 0.7], mat(['#d3121f', '#1f86d8', '#22a45a'][i % 3], 0.95), 7); }
+    } else if (cfg.hat === 'Top Dog Ears') {       // floppy ears on a headband
+      loop(6.4, 8.35, 10.35, 0.3, 0.5, 1.5, mat('#7a1022', 0.15));
+      const fur = mat('#7a4a22', 0.08), inner = mat('#4a2a12', 0.08);
+      for (const e of [-1, 1]) { tube(smooth([[0, 12.6, 4.6, 1.6], [0, 14.6, 7.4, 2.4], [0.4, 12.6, 10.4, 3], [0.8, 8, 11.6, 3.3], [1, 3.6, 11.8, 2.2]].map(([f, h, r, w]) => ({ p: headAt(f, h, e * r * broad), a: 1.5, b: w, m: fur })), 4), 12, [1, 0, 0]); ball3(headAt(1.7, 7.6, e * 11.6 * broad), [1, 3, 1.9], inner, 8); }
+    }
   }
+  for (let i = headFrom * 13; i < mesh.n * 13; i += 13) for (let q = 0; q < 3; q++) mesh.data[i + q] = under[q] + (mesh.data[i + q] - under[q]) * HEAD_SIZE;
+  placeBody(sculpted, joints, pose.flex ? pose.flex * 2 : 0);
+}
+
+// ---- Tattoos and camo, painted onto a picture that wraps around the body. Boxes are [x, y, width, height]
+const INK_BODY = [522, 622, 250, 390], INK_ARM = [784, 474, 100, 538], CAMO = [522, 474, 128, 128];
+const inkUV = ([x, y, w, h]) => (along, around) => [(x + 4 + (w - 8) * (0.5 + 0.5 * Math.cos(around * Math.PI * 2))) / 1024, (y + 4 + (h - 8) * along) / 1024];
+const fold = v => Math.abs((v % 2 + 2) % 2 - 1);
+const camoUV = (across, down) => (along, around) => [(CAMO[0] + 4 + 120 * fold(around * across * 2)) / 1024, (CAMO[1] + 4 + 120 * fold(along * down)) / 1024];
+function paintInk(a) {
+  let seed = 23; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const inBox = ([x, y, w, h], fill, draw) => { a.save(); a.beginPath(); a.rect(x, y, w, h); a.clip(); a.fillStyle = fill; a.fillRect(x, y, w, h); a.translate(x, y); draw(w, h); a.restore(); };
+  inBox(CAMO, '#6b7446', (w, h) => { for (const color of ['#3f4a28', '#8d8a5a', '#23271a']) for (let i = 0; i < 13; i++) { const x = rnd() * w, y = rnd() * h; a.fillStyle = color; a.beginPath(); for (let k = 0; k < 9; k++) { const q = k / 9 * 6.283, d = 7 + rnd() * 13; a.lineTo(x + Math.cos(q) * d * 1.5, y + Math.sin(q) * d * 0.8); } a.fill(); } });
+  if (!artInk()) return;
+  const leaf = (x, y, r, turn) => { a.save(); a.translate(x, y); a.rotate(turn); a.beginPath(); a.moveTo(0, 0); a.quadraticCurveTo(r * 0.5, -r * 0.45, r * 1.15, 0); a.quadraticCurveTo(r * 0.5, r * 0.45, 0, 0); a.fillStyle = '#2f6b35'; a.fill(); a.strokeStyle = '#0d1a0e'; a.lineWidth = 1.5; a.stroke(); a.beginPath(); a.moveTo(0, 0); a.lineTo(r, 0); a.stroke(); a.restore(); };
+  const rose = (x, y, r) => {
+    for (let i = 0; i < 4; i++) leaf(x, y, r * 1.7, i * 1.57 + r);
+    for (const [size, petals, color] of [[1, 6, '#8f0f1d'], [0.72, 5, '#b81628'], [0.46, 4, '#d6263a']]) for (let i = 0; i < petals; i++) { const q = i / petals * 6.283 + size * 4; a.beginPath(); a.arc(x + Math.cos(q) * r * size * 0.55, y + Math.sin(q) * r * size * 0.55, r * size * 0.52, 0, 7); a.fillStyle = color; a.fill(); a.strokeStyle = '#2a0508'; a.lineWidth = 1.4; a.stroke(); }
+    a.beginPath(); for (let q = 0; q < 11; q += 0.4) a.lineTo(x + Math.cos(q) * r * q * 0.03, y + Math.sin(q) * r * q * 0.03); a.strokeStyle = '#2a0508'; a.lineWidth = 1.6; a.stroke();
+  };
+  const vine = pts => { a.strokeStyle = '#173019'; a.lineWidth = 3; a.beginPath(); a.moveTo(...pts[0]); for (let i = 1; i < pts.length; i++) { const [x, y] = pts[i], [u, v] = pts[i - 1]; a.quadraticCurveTo(u + (y - v) * 0.4, (y + v) / 2, x, y); } a.stroke(); };
+  const spread = (from, to, w, crooked) => {       // solid black that breaks into roots, then specks
+    a.fillStyle = a.strokeStyle = '#08080a'; a.lineCap = 'round';
+    for (let i = 0; i < 26; i++) { let x = (i + rnd()) / 26 * w, y = from - 8, thick = 9 + rnd() * 7; const end = from + (to - from) * (0.35 + rnd() * 0.65); while (y < end && thick > 0.6) { const nx = x + (rnd() - 0.5) * crooked, ny = y + 10 + rnd() * 10; a.lineWidth = thick; a.beginPath(); a.moveTo(x, y); a.lineTo(nx, ny); a.stroke(); if (rnd() < 0.25) { a.lineWidth = thick * 0.5; a.beginPath(); a.moveTo(nx, ny); a.lineTo(nx + (rnd() - 0.5) * 34, ny + 14); a.stroke(); } x = nx; y = ny; thick *= 0.9; } }
+    for (let i = 0; i < 120; i++) { a.beginPath(); a.arc(rnd() * w, from + rnd() * (to - from) * 1.15, 0.6 + rnd() * 1.8, 0, 7); a.fill(); }
+  };
+  const dark = cfg.tattoos === 'Spread of Darkness';
+  inBox(INK_ARM, skinTone(), (w, h) => {
+    if (dark) { a.fillStyle = '#08080a'; a.fillRect(0, 0, w, h * 0.36); spread(h * 0.36, h * 0.86, w, 22); return; }
+    vine([[w * 0.5, 20], [w * 0.3, h * 0.3], [w * 0.7, h * 0.55], [w * 0.35, h * 0.8], [w * 0.5, h * 0.92]]);
+    for (const [x, y, r] of [[0.5, 0.12, 21], [0.28, 0.27, 16], [0.72, 0.36, 18], [0.36, 0.5, 17], [0.68, 0.62, 16], [0.34, 0.74, 15], [0.62, 0.86, 13]]) rose(w * x, h * y, r);
+  });
+  inBox(INK_BODY, skinTone(), (w, h) => {          // bottom of the picture is the neck
+    if (dark) {
+      a.save(); a.translate(0, h); a.scale(1, -1); a.fillStyle = '#08080a'; a.fillRect(0, 0, w, h * 0.3); spread(h * 0.3, h * 0.82, w, 30); a.restore(); return;
+    }
+    vine([[w * 0.62, h * 0.9], [w * 0.35, h * 0.72], [w * 0.3, h * 0.5], [w * 0.42, h * 0.3], [w * 0.3, h * 0.12]]);
+    for (const [x, y, r] of [[0.3, 0.76, 30], [0.72, 0.76, 28], [0.5, 0.86, 18], [0.24, 0.55, 22], [0.76, 0.52, 22], [0.4, 0.38, 19], [0.62, 0.3, 17], [0.3, 0.2, 18]]) rose(w * x, h * y, r);
+    if (halfInk()) { a.fillStyle = '#08080a'; a.beginPath(); a.moveTo(w, 0); a.lineTo(w * 0.5, 0); for (let i = 0; i <= 26; i++) a.lineTo(w * 0.5 + Math.sin(i * 1.9) * 5, h * i / 26); a.lineTo(w, h); a.fill(); }
+  });
 }
 
 // ---- WebGL
@@ -2668,7 +3207,7 @@ const gl3 = (() => {
         n = lean(spin(normal)); c = color; fin = finish; t = uv; w = pos;
         if (lens.x > 0.0) {                          // in the world, through a real camera
           vec3 a = spin(pos) * lens.w; a.y += place.w;
-          if (drop.z > 0.0) { a.xz += a.y * drop.xy; a.y = 0.7; }
+          if (drop.z > 1.5) a.y = -a.y; else if (drop.z > 0.5) { a.xz += a.y * drop.xy; a.y = 0.7; }
           vec3 q = lean(a + place.xyz);
           gl_Position = vec4(q.x * lens.x - q.z * lens.z, q.y * lens.y, -q.z * 1.0161 - 80.65, -q.z);
           return;
@@ -2682,40 +3221,48 @@ const gl3 = (() => {
       void main() {
         vec4 ink = texture2D(print, t);
         if (ink.a < 0.4) discard;
-        if (drop.z > 0.0) { gl_FragColor = vec4(0.0, 0.0, 0.0, 0.42); return; }
+        if (drop.z > 0.5 && drop.z < 1.5) { gl_FragColor = vec4(0.0, 0.0, 0.0, 0.13 + (drop.z - 1.0) * 1.16); return; }      // one of four soft shadow layers
         if (fin.y > 4.5) { gl_FragColor = vec4(c, max(c.r, max(c.g, c.b)) * 0.85); return; }      // glowing paint on the floor
         if (fin.y > 3.0) { gl_FragColor = vec4(c * 0.2, 0.2); return; }            // glass
-        if (fin.y > 1.5) { gl_FragColor = vec4(c * ink.rgb, 1.0); return; }
-        vec3 N = normalize(n); if (N.z < -0.25) N = -N;
-        vec3 base = c * ink.rgb, key = normalize(vec3(-0.5, 0.75, 0.62)), fill = normalize(vec3(0.8, 0.15, 0.5));
-        float d = max(dot(N, key), 0.0), f = max(dot(N, fill), 0.0), sky = N.y * 0.5 + 0.5;
-        vec3 light = mix(vec3(0.24, 0.20, 0.23), vec3(0.42, 0.42, 0.52), sky) + vec3(0.95, 0.88, 0.78) * d + vec3(0.24, 0.20, 0.20) * f;
-        light *= mix(0.72, 1.0, smoothstep(0.0, 0.55, N.z));
-        float gloss = fin.x, shine = pow(max(dot(N, normalize(key + vec3(0, 0, 1))), 0.0), mix(12.0, 60.0, gloss)) * gloss;
-        float shine2 = pow(max(dot(N, normalize(fill + vec3(0, 0, 1))), 0.0), 26.0) * gloss * 0.35;
-        float rim = pow(1.0 - N.z, 3.0);
-        vec3 col = base * light + vec3(1.0, 0.95, 0.88) * (shine * 0.42 + shine2) + vec3(1.0, 0.62, 0.45) * rim * 0.16;
-        vec3 R = reflect(vec3(0, 0, -1), N);
-        float env = smoothstep(-0.25, 0.1, R.y) * 0.55 + smoothstep(0.35, 0.75, R.y) * 0.6 + 0.36;
-        vec3 metal = base * env * (0.7 + 0.5 * d) + vec3(1.0, 0.93, 0.7) * (shine * 0.9 + shine2);
-        float skin = step(0.2, fin.y) * step(fin.y, 0.5);
-        float wrap = clamp((dot(N, key) + 0.35) / 1.35, 0.0, 1.0);                   // light bleeding through skin
-        col += skin * base * vec3(0.34, 0.09, 0.04) * wrap * (1.0 - d) * 1.6;
-        gl_FragColor = vec4(mix(col, metal, step(0.6, fin.y)), 1.0);
+        vec3 base = c * ink.rgb, col = base;
+        if (fin.y < 1.5) {
+          vec3 N = normalize(n); if (N.z < -0.25) N = -N;
+          vec3 key = normalize(vec3(-0.5, 0.75, 0.62)), fill = normalize(vec3(0.8, 0.15, 0.5));
+          float a = dot(N, key), d = max(a, 0.0), f = max(dot(N, fill), 0.0), sky = N.y * 0.5 + 0.5, gloss = fin.x, edge = 1.0 - clamp(N.z, 0.0, 1.0);
+          float skin = step(0.2, fin.y) * step(fin.y, 0.5), cloth = (1.0 - step(0.2, gloss)) * (1.0 - step(0.2, fin.y));
+          vec3 light = mix(vec3(0.27, 0.20, 0.18), vec3(0.40, 0.42, 0.52), sky) + vec3(1.02, 0.95, 0.86) * d + vec3(0.20, 0.21, 0.26) * f;
+          light *= mix(0.74, 1.0, smoothstep(0.0, 0.55, N.z));
+          vec3 sun = normalize(key + vec3(0, 0, 1)), side = normalize(fill + vec3(0, 0, 1));
+          float shine = pow(max(dot(N, sun), 0.0), mix(12.0, 60.0, gloss)) * gloss, shine2 = pow(max(dot(N, side), 0.0), 26.0) * gloss * 0.35;
+          float bleed = smoothstep(-0.35, 0.25, a) * (1.0 - smoothstep(0.1, 0.75, a));           // warm edge where light fades across skin
+          col = base * light + skin * base * vec3(0.30, 0.06, 0.02) * bleed;
+          float sweat = pow(max(dot(N, sun), 0.0), 15.0) * 0.11 + pow(max(dot(N, sun), 0.0), 70.0) * 0.10 + pow(max(dot(N, side), 0.0), 30.0) * 0.05;
+          col += vec3(1.0, 0.95, 0.9) * mix(shine * 0.42 + shine2, sweat, skin);
+          col += cloth * (base * 0.35 + 0.02) * edge * edge;                                       // soft fuzz on fabric
+          col += vec3(0.62, 0.72, 1.0) * pow(edge, 3.0) * smoothstep(-0.3, 0.8, N.y + abs(N.x) * 0.5) * 0.20;      // arena lights from behind
+          vec3 R = reflect(vec3(0, 0, -1), N);
+          float env = smoothstep(-0.25, 0.1, R.y) * 0.55 + smoothstep(0.35, 0.75, R.y) * 0.6 + 0.36;
+          vec3 metal = base * env * (0.7 + 0.5 * d) + vec3(1.0, 0.93, 0.7) * (shine * 0.9 + shine2);
+          col = mix(col, metal, step(0.6, fin.y));
+          col = mix(col, 1.0 - exp(-1.55 * col), 0.42);                                             // bright spots roll off instead of clipping
+        }
+        if (drop.z > 1.5) { float k = 0.30 * clamp(1.0 - w.y / 260.0, 0.0, 1.0); gl_FragColor = vec4(col * k, k); return; }      // mirrored in the polished floor
+        gl_FragColor = vec4(col, 1.0);
       }`));
     gl.linkProgram(prog);
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
     gl.useProgram(prog);
     const pieces = [['pos', 3], ['normal', 3], ['color', 3], ['finish', 2], ['uv', 2]].map(([name, size]) => [gl.getAttribLocation(prog, name), size]);
     for (const [l] of pieces) gl.enableVertexAttribArray(l);
-    const live = [gl.createBuffer(), gl.createBuffer()], fixed = [gl.createBuffer(), gl.createBuffer()];      // moving shapes, court
+    const live = [gl.createBuffer(), gl.createBuffer()], people = [gl.createBuffer(), gl.createBuffer()], fixed = [gl.createBuffer(), gl.createBuffer()];      // moving shapes, court
     const use = ([data, index]) => {
       gl.bindBuffer(gl.ARRAY_BUFFER, data); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, index);
       let off = 0;
       for (const [l, size] of pieces) { gl.vertexAttribPointer(l, size, gl.FLOAT, false, 52, off); off += size * 4; }
     };
-    const load = () => {
-      use(live);
+    const usePeople = () => use(people);
+    const load = keep => {
+      use(keep ? people : live);
       gl.bufferData(gl.ARRAY_BUFFER, mesh.data.subarray(0, mesh.n * 13), gl.DYNAMIC_DRAW);
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.index.subarray(0, mesh.i), gl.DYNAMIC_DRAW);
     };
@@ -2739,19 +3286,20 @@ const gl3 = (() => {
     let painted = '';
     const paint = () => {                          // repaint only when the face changes
       useArt();
-      const key = [cfg.eyes, cfg.brows, cfg.lips, cfg.beard].join();
+      const key = [cfg.eyes, cfg.brows, cfg.lips, cfg.beard, cfg.tone, cfg.tattoos, cfg.shirt, fontReady, logoOn()].join();
       if (key === painted) return;
       painted = key;
-      a.clearRect(0, 0, 1024, 1024); paintFace(a); paintBall(a);
+      a.clearRect(0, 0, 1024, 1024); paintFace(a); paintBall(a); paintInk(a); if (logoOn()) a.drawImage(legendLogo(), ...LOGO_ART, LOGO_ART[2]);
       a.textAlign = 'center'; a.lineJoin = 'round'; a.fillStyle = '#fff'; a.strokeStyle = '#111';
       a.font = 'italic 900 58px Georgia, serif'; a.lineWidth = 12; a.strokeText('Just Don', 640, 82, 236); a.fillText('Just Don', 640, 82, 236);
-      a.font = '900 116px Hoops, system-ui, sans-serif'; a.fillText('23', 640, 236, 124);
+      const wear = SHIRTS[cfg.shirt];
+      if (wear?.print) { a.fillStyle = wear.ink || '#fff'; a.font = '900 116px Hoops, system-ui, sans-serif'; a.fillText(wear.print, 640, 236, 124); a.fillStyle = '#fff'; }
       a.fillRect(0, 0, 8, 8);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, art); gl.generateMipmap(gl.TEXTURE_2D);
     };
     gl.enable(gl.DEPTH_TEST); gl.clearColor(0, 0, 0, 0); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     const u = Object.fromEntries(['turn', 'tilt', 'frame', 'place', 'lens', 'drop'].map(k => [k, gl.getUniformLocation(prog, k)]));
-    return { gl, view, u, paint, load, loadCourt, useArt, useCourt };
+    return { gl, view, u, paint, load, usePeople, loadCourt, useArt, useCourt };
   } catch (err) { console.warn('3D player unavailable, using the flat one:', err); return null; }
 })();
 
@@ -2768,13 +3316,86 @@ const glow = hex => mat(hex, 0, 2);              // drawn in its own color, no l
 const RIM_R = (RIM.right - RIM.left) / 2, RIM_H = FLOOR - RIM.y;
 
 const VOID = '#0b0a13';                          // empty dark all around the court
+// sky: [top, bottom]. wood: [r, g, b, how much it varies]. paint: the key and circle. words: across the floor
+const COURTS = {
+  'Night Gym': { sky: ['#1a1733', VOID], ground: '#17122b', edge: '#2b2348', wood: [188, 124, 72, 1], inside: 'rgba(120,45,20,0.24)', paint: '#34295c', trim: '#ffb03a', words: ['CHROMEBOOK', 'HOOPS'] },
+  'Venice Beach': { sky: ['#3f9fe0', '#ffe0b0'], ground: '#e3c78f', edge: '#d8683c', wood: [58, 128, 168, 0.35], flat: true, inside: 'rgba(255,190,90,0.35)', paint: '#d8683c', trim: '#ffffff', words: ['VENICE', 'BEACH'] },
+  Rooftop: { sky: ['#0d1230', '#5a3f78'], ground: '#1b1c28', edge: '#20222e', wood: [74, 78, 92, 0.3], flat: true, inside: 'rgba(160,60,220,0.25)', paint: '#6a2fb0', trim: '#5cf0ff', words: ['ROOFTOP', 'RUNS'] },
+  'City Park': { sky: ['#6fb7ea', '#dff0f7'], ground: '#4f7f3a', edge: '#2f5f3f', wood: [104, 108, 112, 0.35], flat: true, inside: 'rgba(40,110,70,0.5)', paint: '#a83a2c', trim: '#ffffff', words: ['CITY', 'PARK'] },
+  'Boot Camp': { sky: ['#8fa7b5', '#e6d6b0'], ground: '#a08a5c', edge: '#3f4a28', wood: [128, 118, 82, 0.45], flat: true, inside: 'rgba(63,74,40,0.55)', paint: '#3f4a28', trim: '#f2e6b8', words: ['BOOT', 'CAMP'] },
+  '90s Event': { sky: ['#2a0a4a', '#ff4fa8'], ground: '#1a0733', edge: '#12a5a0', wood: [92, 42, 156, 0.4], flat: true, inside: 'rgba(255,63,164,0.45)', paint: '#12a5a0', trim: '#ffee58', words: ['THE', '90s'], grid: true },
+  'Gold Rush': { sky: ['#e08a2c', '#ffe3a0'], ground: '#b87a3a', edge: '#4a2a08', wood: [206, 150, 60, 1], inside: 'rgba(120,60,0,0.3)', paint: '#4a2a08', trim: '#ffd24a', words: ['GOLD', 'RUSH'] },
+  'Top Dog Arena': { sky: ['#1a0509', '#3a0b14'], ground: '#0f0406', edge: '#111114', wood: [196, 138, 84, 1], inside: 'rgba(122,16,34,0.35)', paint: '#7a1022', trim: '#ffd24a', words: ['TOP', 'DOG'] },
+};
+const venue = () => COURTS[cfg.court];
+function buildScenery() {                        // what stands around each court. Kept past the hoop and the far side so it never blocks a camera
+  let seed = 5; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, name = cfg.court;
+  const ring = (count, near, far, make) => { for (let i = 0; i < count; i++) { const q = (i + 0.5) / count, d = near + rnd() * (far - near); if (q < 0.62) make(1250 + d, -1500 + q / 0.62 * 3000); else make(1100 - (q - 0.62) / 0.38 * 2100, -1050 - d); } };
+  const blob = (x, h, z, rx, rh, m) => ball3([x, h, z], [rx, rh, rx], m, 9);
+  const tower = (x, z, wide, high, hex, lit) => {
+    box(x - wide / 2, x + wide / 2, 0, high, z - wide / 2, z + wide / 2, glow(hex));
+    for (let h = 40; h < high - 30; h += 52) for (let k = -2; k <= 2; k++) if (rnd() < 0.55) { const m = glow(lit[Math.floor(rnd() * lit.length)]), w = wide / 7; quad([x - wide / 2 - 2, h, z + k * w * 1.25 - w / 2], [x - wide / 2 - 2, h, z + k * w * 1.25 + w / 2], [x - wide / 2 - 2, h + 26, z + k * w * 1.25 + w / 2], [x - wide / 2 - 2, h + 26, z + k * w * 1.25 - w / 2], m); quad([x + k * w * 1.25 - w / 2, h, z + wide / 2 + 2], [x + k * w * 1.25 + w / 2, h, z + wide / 2 + 2], [x + k * w * 1.25 + w / 2, h + 26, z + wide / 2 + 2], [x + k * w * 1.25 - w / 2, h + 26, z + wide / 2 + 2], m); }
+  };
+  const fence = hex => { const m = mat(hex, 0.3), a = 1230, b = -930; for (let z = b; z <= 930; z += 155) pole([a, 0, z], [a, 250, z], 4, m, 6); for (let x = -760; x < a; x += 166) pole([x, 0, b], [x, 250, b], 4, m, 6); for (const h of [6, 90, 170, 250]) { pole([a, h, b], [a, h, 930], 2.4, m, 5); pole([-760, h, b], [a, h, b], 2.4, m, 5); } };
+  const mound = (x, z, wide, high, hex) => tube([[0, 1], [0.5, 0.78], [0.8, 0.5], [1, 0.12]].map(([h, k]) => ({ p: [x, h * high, z], a: wide * k, b: wide * k, m: mat(hex, 0.02) })), 11, [1, 0, 0.1], (n, c, s) => wide * 0.07 * Math.sin(c * 5 + s * 4 + x));
+  if (name === 'Night Gym') {                       // stands full of people, banners, lit ribbon boards and lamps
+    const seats = [glow('#1d1740'), glow('#251d50')], shirts = ['#5a3fb0', '#ffb03a', '#c9ccda', '#3a3560', '#a8324a', '#2f5fa8', '#1f1b33'], tones = ['#6b4632', '#8f6248', '#4a3026', '#b08a70'];
+    const dim = (hex, k) => glow(shade(hex, k)), fan = (x, h, z, k) => { ball3([x, h + 17, z], [12, 19, 15], dim(shirts[Math.floor(rnd() * 7)], k), 5); ball3([x, h + 45, z], [8.5, 11, 8.5], dim(tones[Math.floor(rnd() * 4)], k), 5); };
+    quad([2150, 0, -2600], [2150, 0, 2600], [2150, 1500, 2600], [2150, 1500, -2600], glow('#131029')); quad([-2200, 0, -1950], [2150, 0, -1950], [2150, 1500, -1950], [-2200, 1500, -1950], glow('#110e25'));
+    for (let i = 0; i < 8; i++) {
+      const x = 1290 + i * 92, z = -1000 - i * 92, h = 46 + i * 56, k = 0.62 - i * 0.045; box(x, x + 92, 0, h, -1500, 1500, seats[i % 2]); box(-1100, 1290, 0, h, z - 92, z, seats[i % 2]);
+      for (let q = 0; q < 34; q++) { if (rnd() < 0.85) fan(x + 42, h, -1460 + q * 88 + rnd() * 26, k); if (q < 25 && rnd() < 0.85) fan(-1050 + q * 92 + rnd() * 26, h, z - 42, k); }
+    }
+    for (const [h, m] of [[2, '#ffb03a'], [26, '#ffb03a']]) { box(1262, 1264, h, h + 3, -1000, 1000, glow(m)); box(-800, 1262, h, h + 3, -962, -960, glow(m)); }      // courtside boards
+    box(1264, 1268, 0, 30, -1000, 1000, glow('#2a1f63')); box(-800, 1264, 0, 30, -966, -962, glow('#2a1f63'));
+    for (const [at, m] of [[700, '#6a4fe0'], [712, '#ffb03a']]) { box(2130, 2140, at, at + 7, -2400, 2400, glow(m)); box(-2000, 2140, at, at + 7, -1940, -1930, glow(m)); }
+    for (let i = 0; i < 9; i++) { const z = -1360 + i * 340, m = i % 2 ? '#c98a24' : '#4a35a0'; box(2126, 2130, 820, 1060, z - 62, z + 62, glow(m)); box(2122, 2126, 990, 1002, z - 44, z + 44, glow('#efe8d8')); box(2122, 2126, 880, 960, z - 9, z + 9, glow('#efe8d8')); }      // banners
+    for (let i = 0; i < 9; i++) { ball3([1900, 1240, -1500 + i * 375], [12, 14, 74], glow('#fff3d6'), 8); if (i < 7) ball3([-900 + i * 400, 1240, -1700], [74, 14, 12], glow('#fff3d6'), 8); }
+  } else if (name === 'Venice Beach') {
+    quad([1700, 1, -3400], [4000, 1, -3400], [4000, 1, 3400], [1700, 1, 3400], glow('#2f86b8')); quad([1660, 1.5, -3400], [1700, 1.5, -3400], [1700, 1.5, 3400], [1660, 1.5, 3400], glow('#f4fbff'));
+    ball3([3300, 330, -500], [10, 130, 130], glow('#fff0b0'), 24);
+    ring(13, 60, 330, (x, z) => { const high = 330 + rnd() * 170, lean = (rnd() - 0.5) * 90, trunk = mat('#8a6238', 0.05), leaf = mat('#2f8a45', 0.1);
+      tube(smooth([[0, 0], [lean * 0.3, high * 0.5], [lean, high]].map(([q, h], i) => ({ p: [x, h, z + q], a: 13 - i * 3, b: 13 - i * 3, m: trunk })), 4), 7, [1, 0, 0]);
+      for (let i = 0; i < 8; i++) { const q = i / 8 * 6.283, c = Math.cos(q), s = Math.sin(q); tube(smooth([[0, 0, 5], [55, 26, 13], [110, 0, 10], [145, -50, 2]].map(([d, h, w]) => ({ p: [x + c * d, high + h, z + lean + s * d], a: w, b: 2.5, m: leaf })), 3), 5, [-s, 0, c]); } });
+  } else if (name === 'Rooftop') {
+    ring(26, 260, 1300, (x, z) => tower(x, z, 170 + rnd() * 160, 260 + rnd() * 760, ['#161a30', '#1d2140', '#241f44'][Math.floor(rnd() * 3)], ['#ffd98a', '#ffe9b8', '#8fd0ff']));
+    ball3([3400, 1050, 700], [10, 90, 90], glow('#f4f1dc'), 24); fence('#6f7488');
+  } else if (name === 'City Park') {
+    ring(14, 700, 1300, (x, z) => tower(x, z, 260, 260 + rnd() * 330, ['#a8674e', '#b98a6a', '#8c6a5c'][Math.floor(rnd() * 3)], ['#cfe6f5', '#5d7488']));
+    ring(20, 90, 480, (x, z) => { const high = 130 + rnd() * 80, leaf = mat(['#3f8a3a', '#4f9a44', '#2f7636'][Math.floor(rnd() * 3)], 0.02); pole([x, 0, z], [x, high, z], 13, mat('#5d4128', 0.05), 7); blob(x, high + 60, z, 95, 85, leaf); blob(x - 40, high + 20, z + 55, 65, 58, leaf); blob(x - 30, high + 30, z - 55, 62, 56, leaf); });
+    fence('#c9d0da');
+  } else if (name === 'Boot Camp') {
+    ring(9, 1000, 1500, (x, z) => mound(x, z, 520, 330 + rnd() * 220, '#8f7f58'));
+    ring(9, 120, 330, (x, z) => { const m = mat('#59633a', 0.05), d = mat('#444d2b', 0.05); quad([x - 90, 0, z - 110], [x + 90, 0, z - 110], [x + 90, 150, z], [x - 90, 150, z], m); quad([x - 90, 0, z + 110], [x + 90, 0, z + 110], [x + 90, 150, z], [x - 90, 150, z], m); for (const e of [-90, 90]) quad([x + e, 0, z - 110], [x + e, 0, z + 110], [x + e, 150, z], [x + e, 150, z], d); });
+    for (let z = -880; z <= 880; z += 80) for (let k = 0; k < 2; k++) ball3([1190, 15 + k * 25, z + k * 40], [24, 15, 38], mat('#b7a470', 0.03), 8);
+    pole([1300, 0, 0], [1300, 430, 0], 6, mat('#c9d0da', 0.5)); quad([1300, 330, 5], [1300, 330, 150], [1300, 425, 150], [1300, 425, 5], glow('#59633a'));
+  } else if (name === '90s Event') {
+    ball3([3300, 520, 0], [10, 420, 420], glow('#ffd23f'), 40); for (let i = 0; i < 6; i++) box(3200, 3210, 150 + i * 75, 150 + i * 75 + 14 + (5 - i) * 6, -460, 460, glow('#ff4fa8'));
+    for (let z = -3400; z <= 3400; z += 200) quad([1100, 1, z - 3], [4000, 1, z - 3], [4000, 1, z + 3], [1100, 1, z + 3], glow('#ff3fa4')); for (let x = 1100; x < 4000; x += 200) quad([x - 3, 1, -3400], [x + 3, 1, -3400], [x + 3, 1, 3400], [x - 3, 1, 3400], glow('#ff3fa4'));
+    ring(16, 160, 620, (x, z) => { const c = glow(['#12e0d8', '#ffee58', '#ff3fa4', '#8f5bff'][Math.floor(rnd() * 4)]), k = 50 + rnd() * 60, h = 130 + rnd() * 330; if (rnd() < 0.5) box(x - k, x + k, h, h + k * 2, z - k, z + k, c); else tube([{ p: [x, h, z], a: k, b: k, m: c }, { p: [x, h + k * 2, z], a: 2, b: 2, m: c }], 4, [1, 0, 0], null, false); });
+  } else if (name === 'Gold Rush') {
+    ring(16, 480, 1400, (x, z) => mound(x, z, 260 + rnd() * 330, 260 + rnd() * 460, ['#b5622c', '#c97a38', '#a2522a'][Math.floor(rnd() * 3)]));
+    ring(12, 70, 330, (x, z) => { for (let i = 0; i < 6; i++) ball3([x + (rnd() - 0.5) * 95, 14 + (i > 3 ? 26 : 0), z + (rnd() - 0.5) * 95], [30, 22, 30], GOLD, 7); });
+    ring(8, 120, 420, (x, z) => { const m = mat('#3f7a44', 0.05); pole([x, 0, z], [x, 190, z], 20, m, 9); for (const e of [-1, 1]) { pole([x, 90, z], [x, 90, z + e * 55], 12, m, 7); pole([x, 90, z + e * 55], [x, 150, z + e * 55], 12, m, 7); } });
+  } else if (name === 'Top Dog Arena') {
+    const seats = [glow('#4a0d18'), glow('#5e1220')], crowd = ['#c98a62', '#7a4a32', '#e0b48c', '#d3121f', '#ffd24a', '#f3f5f9', '#26233a'];
+    for (let i = 0; i < 9; i++) {
+      const x = 1250 + i * 95, z = -960 - i * 95, h = 40 + i * 58; box(x, x + 95, 0, h, -1500, 1500, seats[i % 2]); box(-1100, 1250, 0, h, z - 95, z, seats[i % 2]);
+      for (let k = 0; k < 30; k++) { ball3([x + 40, h + 26, -1450 + k * 100 + rnd() * 40], [15, 26, 15], glow(crowd[Math.floor(rnd() * 7)]), 5); if (k < 22) ball3([-1050 + k * 100 + rnd() * 40, h + 26, z - 40], [15, 26, 15], glow(crowd[Math.floor(rnd() * 7)]), 5); }
+    }
+    for (let i = 0; i < 6; i++) ball3([1700, 900, -1250 + i * 500], [20, 30, 90], glow('#fff6d8'), 8);
+  }
+}
 function buildCourt() {
   mesh.n = 0; mesh.i = 0; detail = 1;
   const parts = {}, part = (name, make) => { const from = mesh.i; make(); parts[name] = [from, mesh.i - from]; };
   part('floor', () => quad([-760, 0, -750], [1010, 0, -750], [1010, 0, 750], [-760, 0, 750], glow('#ffffff'), [[0, 0], [1, 0], [1, 1], [0, 1]]));
   part('scene', () => {
-    quad([-3000, -2, -3400], [4000, -2, -3400], [4000, -2, 3400], [-3000, -2, 3400], glow(VOID));
-    const steel = mat('#4b4a5e', 0.5), trim = mat('#ff8a3a', 0.2);
+    quad([-3000, -2, -3400], [4000, -2, -3400], [4000, -2, 3400], [-3000, -2, 3400], glow(venue().ground));
+    buildScenery();
+  });
+  part('hoop', () => {
+    const trim = mat('#ff8a3a', 0.2);
     // hoop: padded base, pole, arms, board frame, rim
     const frame = mat('#f4f4f6', 0.4), dark = mat('#26233a', 0.4), rim = mat('#ff5a2c', 0.7);
     box(985, 1080, 0, 46, -34, 34, dark); box(983, 985, 0, 46, -34, 34, trim);
@@ -2797,19 +3418,22 @@ function buildCourt() {
 
 function paintCourt(size) {                      // the floor, seen from straight above
   const art = document.createElement('canvas'); art.width = art.height = size;
-  const a = art.getContext('2d'), { half, left, base, mid, corner, arc } = COURT;
+  const a = art.getContext('2d'), { half, left, base, mid, corner, arc } = COURT, look = venue();
   let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
   a.scale(size / 1770, size / 1500); a.translate(760, 750);
-  a.fillStyle = '#2b2348'; a.fillRect(-760, -750, 1770, 1500);                       // painted edge around the wood
+  a.fillStyle = look.edge; a.fillRect(-760, -750, 1770, 1500);                       // painted edge around the wood
   a.save(); a.beginPath(); a.rect(left, -half, base - left, half * 2); a.clip();
   for (let z = -half; z < half; z += 11) for (let x = left - rnd() * 160; x < base; x += 170) {      // planks
-    const v = rnd(); a.fillStyle = `rgb(${188 + v * 26},${124 + v * 22},${72 + v * 16})`; a.fillRect(x, z, 169.2, 10.5);
+    const v = rnd() * look.wood[3], [q, g, b] = look.wood; a.fillStyle = `rgb(${q + v * 26},${g + v * 22},${b + v * 16})`; a.fillRect(x, z, look.flat ? 171 : 169.2, look.flat ? 11.5 : 10.5);
+  }
+  if (!look.flat) for (let i = 0; i < 5200; i++) {     // grain in the wood
+    const x = left + rnd() * (base - left), z = -half + rnd() * half * 2; a.fillStyle = rnd() < 0.55 ? 'rgba(70,32,10,0.07)' : 'rgba(255,226,180,0.07)'; a.fillRect(x, z, 26 + rnd() * 95, 0.8 + rnd() * 1.5);
   }
   const inside = () => { a.beginPath(); a.moveTo(base, -corner); a.lineTo(HOOP_X - Math.sqrt(arc * arc - corner * corner), -corner);
     a.arc(HOOP_X, 0, arc, Math.PI + Math.asin(corner / arc), Math.PI - Math.asin(corner / arc), true); a.lineTo(base, corner); };
-  a.fillStyle = 'rgba(120,45,20,0.24)'; inside(); a.fill();
-  a.fillStyle = '#34295c'; a.fillRect(583, -146, base - 583, 292);
-  a.fillStyle = 'rgba(52,41,92,0.9)'; a.beginPath(); a.arc(mid, 0, 110, 0, 7); a.fill();
+  a.fillStyle = look.inside; inside(); a.fill();
+  a.fillStyle = look.paint; a.fillRect(583, -146, base - 583, 292);
+  a.fillStyle = look.paint; a.beginPath(); a.arc(mid, 0, 110, 0, 7); a.fill();
   a.strokeStyle = '#fff'; a.lineWidth = 5;
   inside(); a.stroke();
   a.strokeRect(583, -146, base - 583, 292);
@@ -2821,8 +3445,13 @@ function paintCourt(size) {                      // the floor, seen from straigh
   a.beginPath(); a.arc(mid, 0, 110, 0, 7); a.stroke(); a.beginPath(); a.arc(mid, 0, 36, 0, 7); a.stroke();
   a.restore();
   a.strokeStyle = '#fff'; a.lineWidth = 6; a.strokeRect(left, -half, base - left, half * 2);
-  a.save(); a.rotate(Math.PI / 2); a.textAlign = 'center'; a.fillStyle = '#ffb03a'; a.font = 'italic 800 58px Hoops, sans-serif'; a.fillText('CHROMEBOOK HOOPS', 0, -base - 14);
-  a.globalAlpha = 0.8; a.fillStyle = '#34295c'; a.font = 'italic 800 190px Hoops, sans-serif'; a.fillText('CHROMEBOOK', 0, 300); a.font = 'italic 800 260px Hoops, sans-serif'; a.fillText('HOOPS', 0, 500); a.restore();
+  if (!look.flat) {                                // pools of light from the lamps, darker toward the walls
+    const pool = (x, z, far, stops, mode) => { a.save(); a.globalCompositeOperation = mode; const g = a.createRadialGradient(x, z, 20, x, z, far); stops.forEach((c, i) => g.addColorStop(i / (stops.length - 1), c)); a.fillStyle = g; a.fillRect(-760, -750, 1770, 1500); a.restore(); };
+    pool(420, 0, 1250, ['rgba(20,8,30,0)', 'rgba(20,8,30,0.06)', 'rgba(16,8,30,0.5)'], 'source-over');
+    for (const [x, z] of [[640, -230], [640, 230], [180, -300], [180, 300]]) pool(x, z, 420, ['rgba(255,236,200,0.12)', 'rgba(255,230,190,0.07)', 'rgba(255,230,190,0)'], 'lighter');
+  }
+  a.save(); a.rotate(Math.PI / 2); a.textAlign = 'center'; a.fillStyle = look.trim; a.font = 'italic 800 58px Hoops, sans-serif'; a.fillText('CHROMEBOOK HOOPS', 0, -base - 14);
+  a.globalAlpha = 0.8; a.fillStyle = look.paint; a.font = 'italic 800 190px Hoops, sans-serif'; a.fillText(look.words[0], 0, 300, 1200); a.font = 'italic 800 260px Hoops, sans-serif'; a.fillText(look.words[1], 0, 500, 1200); a.restore();
   return art;
 }
 
@@ -2887,14 +3516,15 @@ function project(x, y, z) {
   return { x: W / 2 + cam.shift + r * k, y: H / 2 - (up * c - b * s) * k, s: k };
 }
 
-let court = null;
+let court = null, courtName = '';
+let fancy = true, pace = 0, paced = 0;           // floor reflections and soft shadows, dropped if this computer can't keep up
 function drawWorld(people) {
   const { gl, view, u } = gl3, w = canvas.width, h = canvas.height;
   if (!cam) moveCamera(0);
-  if (!court) { court = buildCourt(); gl3.loadCourt(court, paintCourt(Math.min(2048, gl.getParameter(gl.MAX_TEXTURE_SIZE)))); }
+  if (!court || courtName !== cfg.court) { courtName = cfg.court; court = buildCourt(); gl3.loadCourt(court, paintCourt(Math.min(2048, gl.getParameter(gl.MAX_TEXTURE_SIZE)))); }
   if (view.width < w || view.height < h) { view.width = Math.max(view.width, w); view.height = Math.max(view.height, h); }
   const horizon = clamp(H / 2 - cam.zoom * Math.tan(cam.tilt), 60, H), sky = ctx.createLinearGradient(0, 0, 0, horizon);
-  sky.addColorStop(0, '#1a1733'); sky.addColorStop(1, VOID);
+  sky.addColorStop(0, venue().sky[0]); sky.addColorStop(1, venue().sky[1]);
   ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
 
   gl3.paint();
@@ -2909,26 +3539,41 @@ function drawWorld(people) {
     gl.uniform4f(u.lens, cam.zoom / (W / 2), cam.zoom / (H / 2), cam.shift / (W / 2), size);
   };
   const still = () => put(0, 0, Math.PI / 2, 1, 0), show = name => gl.drawElements(gl.TRIANGLES, court.parts[name][1], gl.UNSIGNED_SHORT, court.parts[name][0] * 2);
-  const all = () => gl.drawElements(gl.TRIANGLES, mesh.i, gl.UNSIGNED_SHORT, 0);
-  const shadow = () => {                         // the same shape squashed onto the floor; the stencil stops it doubling up
+  const all = (count = mesh.i) => gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0);
+  const shadow = count => {                      // the same shape squashed onto the floor, four times from slightly different lamps, so the edge is soft
     gl.enable(gl.BLEND); gl.enable(gl.STENCIL_TEST); gl.depthMask(false);
-    gl.stencilFunc(gl.EQUAL, 0, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR);
-    gl.uniform3f(u.drop, 0.22 * cp + 0.4 * sp, 0.4 * cp - 0.22 * sp, 1);
-    all();
+    gl.stencilFunc(gl.EQUAL, 0, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR);      // the stencil stops each layer doubling up
+    for (const [x, z] of fancy ? [[0.18, 0.36], [0.26, 0.38], [0.2, 0.45], [0.27, 0.46]] : [[0.22, 0.4]]) {
+      gl.clear(gl.STENCIL_BUFFER_BIT); gl.uniform3f(u.drop, x * cp + z * sp, z * cp - x * sp, fancy ? 1 : 1.25); all(count);
+    }
     gl.uniform3f(u.drop, 0, 0, 0);
     gl.disable(gl.BLEND); gl.disable(gl.STENCIL_TEST); gl.depthMask(true);
   };
+  const mirror = make => {                       // upside down under the floor, drawn faintly over it
+    gl.uniform3f(u.drop, 0, 0, 2); gl.colorMask(false, false, false, false); make();
+    gl.colorMask(true, true, true, true); gl.enable(gl.BLEND); gl.depthFunc(gl.LEQUAL); make();
+    gl.disable(gl.BLEND); gl.depthFunc(gl.LESS); gl.uniform3f(u.drop, 0, 0, 0);
+  };
+  const shiny = fancy && !venue().flat, putBall = () => put(ball.x, ball.z, Math.PI / 2, 1, FLOOR - ball.y), putPlayer = () => put(player.x, player.z, player.yaw, tall(), FLOOR - player.y);
+  let bodyCount = 0;
   gl.uniform3f(u.drop, 0, 0, 0);
   gl3.useCourt(true); still(); show('floor');
-  gl3.useArt(); show('scene');
+  if (shiny) { gl.clear(gl.DEPTH_BUFFER_BIT); gl3.useCourt(false); mirror(() => show('hoop')); }
+  if (people) {
+    if (shiny && !making()) { mesh.n = mesh.i = 0; detail = 1; buildBall(); gl3.load(); putBall(); mirror(all); }
+    detail = making() && cam.far < 300 ? 1 : 0.7;
+    buildBody(); gl3.useArt(); gl3.load(true); bodyCount = mesh.i;
+    if (shiny) { putPlayer(); mirror(() => all(bodyCount)); }
+  }
+  if (shiny) { gl.clear(gl.DEPTH_BUFFER_BIT); gl.colorMask(false, false, false, false); gl3.useCourt(true); still(); show('floor'); gl.colorMask(true, true, true, true); }
+  gl3.useCourt(false); still(); show('scene'); show('hoop');
   if (people && state !== 'menu' && (floorFx() || take.left || aura.waves.length)) {
     mesh.n = mesh.i = 0; detail = 1; buildFloor(); gl3.load(); still(); gl.enable(gl.BLEND); gl.depthMask(false); all(); gl.depthMask(true); gl.disable(gl.BLEND);
   }
   if (people) {
-    detail = making() && cam.far < 300 ? 1 : 0.7;
-    buildBody(); gl3.load(); put(player.x, player.z, player.yaw, tall(), FLOOR - player.y); shadow(); all();
+    gl3.usePeople(); putPlayer(); shadow(bodyCount); all(bodyCount);
     if (making()) { mesh.n = mesh.i = 0; detail = 1; buildStations(); gl3.load(); still(); all(); }
-    else { mesh.n = mesh.i = 0; buildBall(); gl3.load(); put(ball.x, ball.z, Math.PI / 2, 1, FLOOR - ball.y); shadow(); all(); }
+    else { mesh.n = mesh.i = 0; detail = 1; buildBall(); gl3.load(); putBall(); shadow(); all(); }
   }
   mesh.n = mesh.i = 0; detail = 1; buildNet(); gl3.load(); still(); all();
   gl3.useCourt(false); gl.enable(gl.BLEND); gl.depthMask(false); show('glass'); gl.depthMask(true); gl.disable(gl.BLEND);
@@ -2939,6 +3584,7 @@ let FRAME = { half: 105, low: -16, high: 232 };        // area around the feet t
 function drawMenuFloor(x, size) {                // the rep floor again, flat, for the menu character
   const style = floorFx(); if (!style) return;
   const t = performance.now() / 1000, y = FLOOR + 2, gold = style.fx === 'Legend', points = gold ? 16 : 10;
+  if (logoOn()) { ctx.save(); ctx.translate(x, y); ctx.scale(size, size * 0.3); ctx.drawImage(legendLogo(), -84, -84, 168, 168); ctx.strokeStyle = LEGEND.color; ctx.globalAlpha = 0.5 + 0.4 * Math.sin(t * 3); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, 88, 0, 7); ctx.stroke(); ctx.restore(); return; }
   ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.translate(x, y); ctx.scale(size, size * 0.24);
   const g = ctx.createRadialGradient(0, 0, 4, 0, 0, 78); g.addColorStop(0, style.color + '88'); g.addColorStop(1, style.color + '00'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 78, 0, 7); ctx.fill();
   ctx.strokeStyle = style.color; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(0, 0, 47 + Math.sin(t * 3) * 2, 0, 7); ctx.stroke();
@@ -3004,19 +3650,19 @@ function drawBody() {
   const S = BODY.hip - BODY.shoulder, jersey = cfg.shirt !== 'None';
   ctx.save(); ctx.translate(hipX, hipY); ctx.rotate(lean * f);
   ctx.save(); ctx.scale(wide, 1);
-  ctx.fillStyle = jersey ? '#2f62ff' : inked() ? INK : '#7e4a2d';     // nearly straight, a touch wider at the shoulders
+  ctx.fillStyle = jersey ? SHIRTS[cfg.shirt].color : inked() ? INK : '#7e4a2d';     // nearly straight, a touch wider at the shoulders
   ctx.beginPath(); ctx.moveTo(-8, S - 6);
   ctx.quadraticCurveTo(-16, S - 5, -15, S + 6); ctx.lineTo(-12.5, 0);
   ctx.lineTo(12.5, 0); ctx.lineTo(15, S + 6);
   ctx.quadraticCurveTo(16, S - 5, 8, S - 6); ctx.closePath(); ctx.fill();
   ctx.fillStyle = bodyColor(skin); ctx.fillRect(-5, S - 13, 10, jersey ? 9 : 12);      // neck
-  if (jersey) text('23', 0, S + 27, 17);
+  if (jersey) { if (SHIRTS[cfg.shirt].print) text(SHIRTS[cfg.shirt].print, 0, S + 27, SHIRTS[cfg.shirt].print.length > 3 ? 11 : 16, SHIRTS[cfg.shirt].ink); }
   else if (!inked()) {
     line('#643720', 1.5, [-10, S + 11], [-5, S + 13], [0, S + 10], [5, S + 13], [10, S + 11]);
     line('#643720', 1.5, [0, S + 2], [0, S + 36]);
     for (const d of [20, 27, 34]) line('#643720', 1.3, [-6, S + d], [6, S + d]);
   }
-  const [seat, trim, band] = { 'Godz Pants': ['#fbf8ef', '#b8860b', '#ffd24a'], 'Just Don Shorts': ['#d3121f', '#ffffff', '#111111'], 'Blue Shorts': ['#1f3fb5', '#16307f', '#ffffff'] }[cfg.pants];
+  const seat = PANTS[cfg.pants].color, [trim, band] = PANTS[cfg.pants].trim;
   ctx.fillStyle = seat; ctx.fillRect(-12, -4, 24, 13);
   ctx.fillStyle = trim; ctx.fillRect(-13, -7, 26, cfg.pants === 'Just Don Shorts' ? 5.5 : 7);
   ctx.fillStyle = band; ctx.fillRect(-13, -6, 26, cfg.pants === 'Blue Shorts' ? 2 : cfg.pants === 'Godz Pants' ? 4.5 : 2.4);
@@ -3044,8 +3690,10 @@ function drawBody() {
     line('#ffd24a', 4, [f * 4, -8], [f * 6, -14], [f * 4, -19], [f * 8, -21]);         // cobra
     circle(f * 4, -8, 2.2, '#2a8fd6');
   } else {
-    ctx.fillStyle = '#17100c'; ctx.beginPath(); ctx.ellipse(0, -4, 14.5, 14, 0, Math.PI, Math.PI * 2); ctx.fill();   // short hair
-    if (cfg.hat !== 'None') line(cfg.hat === 'Headband' ? '#ffb03a' : '#2b2b33', 6, [-13, -6], [13, -6]);
+    ctx.fillStyle = '#17100c'; const big = cfg.hair === 'Big Afro' && !COVERS.includes(cfg.hat) ? 9 : 0; ctx.beginPath(); ctx.ellipse(0, -4, 14.5 + big, 14 + big, 0, Math.PI, Math.PI * 2); ctx.fill();   // short hair
+    if (/Long|Dreads/.test(cfg.hair)) for (const e of [-1, 1]) line('#17100c', 5, [e * 13, -5], [e * 15, cfg.hair.startsWith('Long') ? 24 : 9]);
+    if (COVERS.includes(cfg.hat)) { ctx.fillStyle = HAT_COLORS[cfg.hat]; ctx.beginPath(); ctx.ellipse(0, -5, 15.5, 14.5, 0, Math.PI, Math.PI * 2); ctx.fill(); }
+    if (cfg.hat !== 'None') line(HAT_COLORS[cfg.hat], 6, [-13, -6], [13, -6]);
   }
   circle(f * 7, 1, 2, '#1a1010');
   if (p.emote > 0 && landing === 'guns out' && EMOTE_TIME - p.emote > TURN_START + TURN_TIME / 2)
@@ -3135,20 +3783,27 @@ function drawGoat() {
   ctx.globalAlpha = Math.min(1, goat.life * 2.5);
   const spot = goatSpot();
   ctx.translate(spot.x, spot.y);
-  const glow = ctx.createRadialGradient(0, 0, 10, 0, 0, 120);
-  glow.addColorStop(0, '#3dff7acc'); glow.addColorStop(1, '#3dff7a00');
+  paintGreen(cfg.greenfx, age, t, pop);
+  ctx.restore();
+}
+const GREENS = { Goat: ['#3dff7a', '#8dffb0', '#c8ffd8'], Lightning: ['#5cc8ff', '#d8f2ff', '#fff27a'], Flames: ['#ff7a1f', '#ffcf3a', '#ff3b1f'], Splash: ['#2fa8ff', '#bfe8ff', '#ffffff'], Roses: ['#ff3f5e', '#ffb3c0', '#d6263a'], Money: ['#3ddc74', '#ffd24a', '#c8ffd8'], 'Top Dog': ['#ffb03a', '#ffe58a', '#ffd24a'] };
+function paintGreen(kind, age, t, pop) {         // drawn around 0, 0
+  const [main, ringColor, speck] = GREENS[kind], glow = ctx.createRadialGradient(0, 0, 10, 0, 0, 120);
+  glow.addColorStop(0, main + 'cc'); glow.addColorStop(1, main + '00');
   ctx.fillStyle = glow; ctx.fillRect(-120, -120, 240, 240);
-  ctx.strokeStyle = '#8dffb0'; ctx.lineWidth = 7 * (1 - t);
+  ctx.save(); ctx.strokeStyle = ringColor; ctx.lineWidth = 7 * (1 - t);
   ctx.beginPath(); ctx.arc(0, 0, 30 + 110 * Math.sqrt(t), 0, 7); ctx.stroke();
   for (let i = 0; i < 18; i++) {
     const a = i * 2.4, d = (50 + (i * 37) % 70) * Math.sqrt(t) * 1.3;
-    circle(Math.cos(a) * d, Math.sin(a) * d + t * t * 40, 5 * (1 - t), i % 2 ? '#c8ffd8' : '#3ddc74');
+    circle(Math.cos(a) * d, Math.sin(a) * d + t * t * 40, 5 * (1 - t), i % 2 ? speck : main);
   }
+  if (kind !== 'Goat') paintGreenExtra(kind, age, t);
   ctx.scale(pop, pop);
   const shape = (fill, draw) => {
     ctx.beginPath(); draw(); ctx.fillStyle = fill; ctx.fill();
     ctx.strokeStyle = '#06331a'; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.stroke();
   };
+  if (kind !== 'Goat') { paintEmblem(kind, age, shape); ctx.restore(); return; }
   for (const s of [-1, 1]) {
     shape('#eafff0', () => {                     // horn sweeping up and out
       ctx.moveTo(s * 5, -26); ctx.bezierCurveTo(s * 8, -62, s * 34, -78, s * 58, -56);
@@ -3175,6 +3830,47 @@ function drawGoat() {
   ctx.restore();
 }
 
+function paintGreenExtra(kind, age, t) {         // the part that flies around
+  const spin = i => (i * 0.618) % 1;
+  if (kind === 'Lightning') for (let b = 0; b < 5; b++) {
+    if (Math.sin(age * 40 + b * 2) < -0.2) continue;
+    const q = b / 5 * 6.283 + 0.4, pts = [[0, 0]]; for (let k = 1; k < 7; k++) pts.push([Math.cos(q) * k * 20 + Math.sin(k * 9 + b + Math.floor(age * 18)) * 11, Math.sin(q) * k * 20 + Math.cos(k * 7 + b + Math.floor(age * 18)) * 11]);
+    line('#5cc8ff', 7, ...pts); line('#ffffff', 2.5, ...pts);
+  } else if (kind === 'Flames') for (let i = 0; i < 34; i++) { const u = (age * 1.3 + spin(i)) % 1, x = (spin(i * 3) - 0.5) * 120 * (1 - u * 0.5); circle(x + Math.sin(u * 9 + i) * 6, 60 - u * 150, 15 * (1 - u), ['#ff3b1fcc', '#ff7a1fcc', '#ffcf3acc'][i % 3]); }
+  else if (kind === 'Splash') for (let i = 0; i < 30; i++) { const q = -Math.PI * (0.1 + 0.8 * spin(i)), v = 150 + 170 * spin(i * 3), x = Math.cos(q) * v * age, y = 30 + Math.sin(q) * v * age + 260 * age * age; circle(x, y, 7 * (1 - t) + 1, i % 3 ? '#2fa8ff' : '#dff4ff'); }
+  else for (let i = 0; i < 22; i++) {
+    const x = (spin(i) - 0.5) * 230 + Math.sin(age * 4 + i) * 12, y = -120 + ((age * 150 * (0.7 + spin(i * 5) * 0.6) + spin(i * 7) * 120) % 240);
+    ctx.save(); ctx.translate(x, y); ctx.rotate(age * 3 + i); ctx.scale(1, Math.cos(age * 5 + i) * 0.7 + 0.3);
+    if (kind === 'Roses') { ctx.fillStyle = i % 2 ? '#d6263a' : '#ff5a74'; ctx.beginPath(); ctx.ellipse(0, 0, 9, 6, 0, 0, 7); ctx.fill(); }
+    else if (kind === 'Money') { ctx.fillStyle = '#2f9a54'; ctx.fillRect(-13, -7, 26, 14); ctx.strokeStyle = '#c8ffd8'; ctx.lineWidth = 1.4; ctx.strokeRect(-11, -5, 22, 10); circle(0, 0, 3.4, '#c8ffd8'); }
+    else { ctx.fillStyle = '#fff6e0'; ctx.fillRect(-8, -2.5, 16, 5); for (const e of [-1, 1]) { circle(e * 8, -2.6, 3.4, '#fff6e0'); circle(e * 8, 2.6, 3.4, '#fff6e0'); } }
+    ctx.restore();
+  }
+}
+function paintEmblem(kind, age, shape) {         // the big picture in the middle
+  if (kind === 'Lightning') shape('#fff27a', () => { [[12, -62], [-32, 8], [-6, 8], [-16, 62], [34, -14], [6, -14], [24, -62]].forEach(([x, y]) => ctx.lineTo(x, y)); ctx.closePath(); });
+  else if (kind === 'Flames') { for (const [k, c] of [[1, '#ff3b1f'], [0.68, '#ff9a1f'], [0.38, '#fff0a0']]) shape(c, () => { const y = 50, w = Math.sin(age * 16) * 4; ctx.moveTo(0, y); ctx.bezierCurveTo(-55 * k, y, -46 * k, y - 62 * k, -20 * k, y - 78 * k); ctx.quadraticCurveTo(-14 * k, y - 58 * k, -4 * k, y - 66 * k); ctx.quadraticCurveTo(-8 * k + w, y - 100 * k, 10 * k + w, y - 120 * k); ctx.bezierCurveTo(12 * k, y - 84 * k, 56 * k, y - 60 * k, 0, y); ctx.closePath(); }); }
+  else if (kind === 'Splash') { shape('#2fa8ff', () => { ctx.moveTo(0, -62); ctx.bezierCurveTo(12, -30, 42, -8, 42, 18); ctx.arc(0, 18, 42, 0, Math.PI); ctx.bezierCurveTo(-42, -8, -12, -30, 0, -62); ctx.closePath(); }); ctx.beginPath(); ctx.arc(0, 18, 28, Math.PI * 0.6, Math.PI * 0.95); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 6; ctx.stroke(); }
+  else if (kind === 'Roses') {
+    line('#2f6b35', 7, [0, 20], [4, 74]); for (const s of [-1, 1]) shape('#2f8a45', () => { ctx.moveTo(3, 56); ctx.quadraticCurveTo(s * 20, 32, s * 40, 44); ctx.quadraticCurveTo(s * 22, 62, 3, 56); ctx.closePath(); });
+    for (const [size, n, c] of [[1, 6, '#a51224'], [0.7, 5, '#d6263a'], [0.4, 3, '#ff5a74']]) for (let i = 0; i < n; i++) { const q = i / n * 6.283 + size * 3; shape(c, () => ctx.arc(Math.cos(q) * 23 * size, -14 + Math.sin(q) * 23 * size, 21 * size, 0, 7)); }
+  } else if (kind === 'Money') { shape('#ffcf3f', () => ctx.arc(0, 0, 46, 0, 7)); circle(0, 0, 36, '#e0a21c'); text('$', 0, 21, 56, '#fff3c4'); }
+  else {                                          // Top Dog: a bulldog with a gold chain
+    for (const s of [-1, 1]) shape('#6b3d1a', () => { ctx.moveTo(s * 22, -38); ctx.quadraticCurveTo(s * 60, -50, s * 54, -4); ctx.quadraticCurveTo(s * 40, 0, s * 32, -16); ctx.closePath(); });
+    shape('#c98a4a', () => { ctx.ellipse(0, -4, 42, 40, 0, 0, 7); }); shape('#fff0dc', () => { ctx.ellipse(0, 16, 32, 24, 0, 0, 7); }); shape('#1a1010', () => { ctx.ellipse(0, 2, 11, 7, 0, 0, 7); });
+    for (const s of [-1, 1]) { circle(s * 18, -16, 7, '#fff'); circle(s * 17, -15, 4, '#1a1010'); line('#4a2a12', 5, [s * 8, -24], [s * 28, -29]); shape('#ffffff', () => { ctx.moveTo(s * 10, 24); ctx.lineTo(s * 14, 12); ctx.lineTo(s * 18, 24); ctx.closePath(); }); }
+    line('#1a1010', 3, [-20, 24], [0, 20], [20, 24]); for (let i = -4; i <= 4; i++) circle(i * 9, 44 - i * i * 0.6, 5.5, i % 2 ? '#ffcf3f' : '#e0a21c');
+  }
+}
+// Meters and green effects playing on their shelf in the store
+function drawShelfDemo(key, name) {
+  const age = performance.now() / 1000 % 2.1;
+  circle(725, 300, 150, '#ffffff0c');
+  if (key === 'greenfx') { if (age < GOAT_TIME) { ctx.save(); ctx.translate(725, 300); ctx.scale(1.5, 1.5); ctx.globalAlpha = Math.min(1, (GOAT_TIME - age) * 2.5); paintGreen(name, age, age / GOAT_TIME, age < 0.16 ? age / 0.16 * 1.2 : 1); ctx.restore(); } return; }
+  const value = Math.min(PERFECT, age * 0.6); ctx.save(); ctx.translate(725, 390); ctx.scale(2.6, 2.6);
+  paintMeter(name, 0, 0, 62, value, greenZone(), age * 0.6 < PERFECT, '#3ddc74'); ctx.restore();
+}
+
 function drawBall() {
   const solid = is3();
   const trail = (i, r, color, rise = 0) => {       // where the ball was a moment ago
@@ -3197,35 +3893,55 @@ function drawBall() {
   circle(sx, sy, BALL_R, glow);
 }
 
-// Funnel meter over the player's head: narrow at the bottom, wide at the top, fills upward.
+// The meters you can equip. zone: how far before and after the sweet spot is green
+function paintMeter(style, x, bottom, h, value, zone, live, color) {
+  const lo = Math.max(0, PERFECT - zone[0]), hi = Math.min(1, PERFECT + zone[1]), green = live ? '#3ddc74cc' : '#3ddc7477', fill = live ? '#ffffff' : color;
+  if (style === 'Bar') {
+    const w = 11, y = v => bottom - v * h;
+    ctx.fillStyle = '#14121fdd'; ctx.fillRect(x - w - 3, y(1) - 3, w * 2 + 6, h + 6);
+    ctx.fillStyle = fill; ctx.fillRect(x - w, y(value), w * 2, value * h); ctx.fillStyle = green; ctx.fillRect(x - w, y(hi), w * 2, (hi - lo) * h);
+    line('#14121f', 5, [x - w - 5, y(value)], [x + w + 5, y(value)]); line('#fff', 2.5, [x - w - 5, y(value)], [x + w + 5, y(value)]);
+  } else if (style === 'Ring') {
+    const y = bottom - h / 2, r = h * 0.44, at = v => -Math.PI / 2 + v * Math.PI * 2, arc = (a, b, c, w) => { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.lineCap = 'butt'; ctx.beginPath(); ctx.arc(x, y, r, at(a), at(b)); ctx.stroke(); };
+    arc(0, 1, '#14121fdd', 13); arc(0, value, fill, 8); arc(lo, hi, green, 8);
+    const c = Math.cos(at(value)), s = Math.sin(at(value)); line('#14121f', 6, [x + c * (r - 8), y + s * (r - 8)], [x + c * (r + 8), y + s * (r + 8)]); line('#fff', 3, [x + c * (r - 8), y + s * (r - 8)], [x + c * (r + 8), y + s * (r + 8)]);
+  } else if (style === 'Arrow') {
+    const w = 104, y = bottom - 22, at = v => x - w / 2 + v * w;
+    ctx.fillStyle = '#14121fdd'; slant(x - w / 2 - 5, y - 9, w + 10, 18, 4); ctx.fill(); ctx.fillStyle = green; ctx.fillRect(at(lo), y - 5, (hi - lo) * w, 10); ctx.fillStyle = '#ffffff55'; ctx.fillRect(at(0), y - 1.5, value * w, 3);
+    ctx.fillStyle = fill; ctx.strokeStyle = '#14121f'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(at(value), y - 2); ctx.lineTo(at(value) - 10, y - 21); ctx.lineTo(at(value) + 10, y - 21); ctx.closePath(); ctx.stroke(); ctx.fill();
+  } else if (style === 'Ball') {                   // a basketball that fills up
+    const y = bottom - h / 2, r = h / 2, level = v => y + r - v * r * 2, part = (a, b, c) => { ctx.fillStyle = c; ctx.fillRect(x - r, level(b), r * 2, level(a) - level(b)); };
+    ctx.save(); ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.clip(); part(0, 1, '#14121fdd'); part(0, value, live ? '#f08a32' : color); part(lo, hi, green); part(value - 0.02, value + 0.02, '#ffffff'); ctx.restore();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.moveTo(x, y - r); ctx.lineTo(x, y + r); ctx.moveTo(x - r * 0.72, y - r * 0.7); ctx.quadraticCurveTo(x - r * 0.1, y, x - r * 0.72, y + r * 0.7); ctx.moveTo(x + r * 0.72, y - r * 0.7); ctx.quadraticCurveTo(x + r * 0.1, y, x + r * 0.72, y + r * 0.7); ctx.stroke();
+  } else {
+    const half = v => 5 + 25 * v ** 1.5, slice = (from, to, c) => {
+      ctx.fillStyle = c; ctx.beginPath();
+      for (let i = 0; i <= 12; i++) { const v = from + (to - from) * i / 12; ctx.lineTo(x - half(v), bottom - v * h); }
+      for (let i = 12; i >= 0; i--) { const v = from + (to - from) * i / 12; ctx.lineTo(x + half(v), bottom - v * h); }
+      ctx.closePath(); ctx.fill();
+    };
+    slice(0, 1, '#14121fcc'); slice(0, value, fill); slice(lo, hi, green);
+    for (const side of [-1, 1]) line('#fff', 3, ...Array.from({ length: 13 }, (_, i) => [x + side * (half(i / 12) + 2), bottom - i / 12 * h]));
+    const w = half(value) + 6;
+    line('#14121f', 5, [x - w, bottom - value * h], [x + w, bottom - value * h]); line('#fff', 2.5, [x - w, bottom - value * h], [x + w, bottom - value * h]);
+  }
+}
+
+// Meter over the player's head. Funnel: narrow at the bottom, wide at the top, fills upward.
 function drawMeter() {
   const p = player, result = p.result;
   if (!p.charging && !result) return;
   if (goat && result) {                          // on a green the goat takes the funnel's place
     ctx.save(); ctx.globalAlpha = Math.min(1, result.life * 3);
-    text(result.text, goatSpot().x, goatSpot().y - 86, 20, '#8dffb0');
+    text(result.text, goatSpot().x, goatSpot().y - 86, 20, GREENS[cfg.greenfx][1]);
     ctx.restore();
     return;
   }
   const h = 62, spot = project(p.x, p.y - 208 * tall(), p.z), bottom = Math.max(h + 12, spot.y), x = clamp(spot.x, 80, W - 80);
   const value = p.charging ? meterValue() : result.value;
-  const half = v => 5 + 25 * v ** 1.5;           // funnel half-width at height v (0 to 1)
-  const slice = (from, to, color) => {
-    ctx.fillStyle = color; ctx.beginPath();
-    for (let i = 0; i <= 12; i++) { const v = from + (to - from) * i / 12; ctx.lineTo(x - half(v), bottom - v * h); }
-    for (let i = 12; i >= 0; i--) { const v = from + (to - from) * i / 12; ctx.lineTo(x + half(v), bottom - v * h); }
-    ctx.closePath(); ctx.fill();
-  };
   ctx.save();
   if (!p.charging) ctx.globalAlpha = Math.min(1, result.life * 3);
-  slice(0, 1, '#14121fcc');
-  slice(0, value, p.charging ? '#ffffff' : result.color);
-  slice(PERFECT - greenZone()[0], PERFECT + greenZone()[1], p.charging ? '#3ddc74cc' : '#3ddc7477');
-  for (const side of [-1, 1])                    // funnel walls
-    line('#fff', 3, ...Array.from({ length: 13 }, (_, i) => [x + side * (half(i / 12) + 2), bottom - i / 12 * h]));
-  const w = half(value) + 6;
-  line('#14121f', 5, [x - w, bottom - value * h], [x + w, bottom - value * h]);
-  line('#fff', 2.5, [x - w, bottom - value * h], [x + w, bottom - value * h]);
+  paintMeter(cfg.meter, x, bottom, h, value, greenZone(), p.charging, p.charging ? '#ffffff' : result.color);
   if (!p.charging) text(result.text, x, bottom - h - 10 < 24 ? bottom + 20 : bottom - h - 10, 18, result.color);
   ctx.restore();
 }
@@ -3261,13 +3977,14 @@ function coin(x, y, r) {
 }
 // Name and coins, always in the top right corner
 function drawPlate() {
+  const who = (isOwner() && profile.title ? `${profile.title}  |  ` : '') + (profile.name || 'New player');
   const left = (notice.until - performance.now()) / 1000;
   if (left > 0) { ctx.globalAlpha = Math.min(1, left * 2); ctx.font = face(17); const w = Math.min(W - 40, (ctx.measureText(notice.text).width || 300) + 44); ctx.fillStyle = '#14121ff2'; slant(12, 8, w, 32, 8); ctx.fill(); text(notice.text, 34, 30, 17, notice.color, 'left'); ctx.globalAlpha = 1; }
   const amount = coins(wallet.coins);
-  ctx.font = face(17); const a = ctx.measureText(amount).width || 80, b = ctx.measureText((profile.name || 'New player')).width || 60, q = rank(), top = q === LEGEND, w = a + b + 96, x = W - 12 - w;
+  ctx.font = face(17); const a = ctx.measureText(amount).width || 80, b = ctx.measureText(who).width || 60, q = rank(), top = q === LEGEND, w = a + b + 96, x = W - 12 - w;
   ctx.fillStyle = '#14121fe6'; slant(x, 8, w, 32, 8); ctx.fill();
   ctx.save(); ctx.translate(x + 26, 24); ctx.scale(0.62, 0.62); drawIcon('crown', 0, 0, q.color); ctx.restore();
-  text((profile.name || 'New player'), x + 44, 30, 17, top ? LEGEND.color : '#fff', 'left'); text(amount, W - 26, 30, 17, '#ffd24a', 'right');
+  text(who, x + 44, 30, 17, top ? LEGEND.color : '#fff', 'left'); text(amount, W - 26, 30, 17, '#ffd24a', 'right');
   coin(W - 26 - a - 14, 24, 9);
 }
 // Overall and build name, top right
@@ -3309,7 +4026,7 @@ function pies(a, b, r) {
 function drawMenu() {
   if (dragging === null && screen !== 'main') spinAngle += 0.008;      // he holds still for his main menu moves
   const menu = MENUS[screen], { x, w } = MENU_BOX, top = menuTop(), row = rowSize();
-  const live = (screen === 'camera' || inStore() || making()) && is3();        // the camera screen shows the real game view
+  const live = (viewing() || inStore() || making()) && is3();        // the camera screen shows the real game view
   ctx.fillStyle = '#14121fd0'; ctx.fillRect(0, 0, live ? 510 : W, H);
   text(menu.title, x, 128, screen === 'main' ? 54 : screen === 'create' ? 44 : menu.title.length > 11 ? 48 : 58, screen === 'main' ? '#fff' : accent(), 'left');
   const group = groupOf(screen);
@@ -3318,7 +4035,7 @@ function drawMenu() {
     const small = screen === 'controls';
     text(key, x, (small || menu.lines.length > 11 ? 163 : 178) + i * 25, small ? 17 : 19, '#7dffa8', 'left'); text(what, x + 110, (small || menu.lines.length > 11 ? 163 : 178) + i * 25, small ? 17 : 19, '#fff', 'left');
   });
-  const tight = row < 36 || (making() && maker.step === 3), size = tight ? 16 : 21, small = tight ? 15 : 18;
+  const tight = row < 36 || (making() && maker.step === 3), size = row < 24 ? 13 : tight ? 16 : 21, small = row < 24 ? 13 : tight ? 15 : 18;
   menu.rows.forEach((m, i) => {
     const y = top + i * row, on = i === picked, base = y + (row - 5) / 2 + size * 0.36, dark = '#06331a';
     const tone = accent(m), about = typeof m.about === 'function' ? m.about() : m.about;
@@ -3338,7 +4055,7 @@ function drawMenu() {
       const max = build.top[m.stat], now = build[m.stat], bar = v => 120 * (v - 25) / 74, mid = y + (row - 5) / 2 - 4;
       ctx.fillStyle = on ? '#06331a44' : '#ffffff1c'; ctx.fillRect(x + 150, mid, 120, 8); ctx.fillStyle = on ? '#06331a66' : '#ffffff44'; ctx.fillRect(x + 150, mid, bar(max), 8); ctx.fillStyle = on ? dark : GROUPS[PAGES[shelf]].color; ctx.fillRect(x + 150, mid, Math.max(3, bar(now)), 8);
       text(`${now} / ${max}`, x + 330, base, small, on ? dark : '#fff', 'right');
-      text(now >= max ? 'MAX' : coins(upgradeCost()), x + w - 16, base, small, on ? dark : now >= max ? '#7dffa8' : '#ffd24a', 'right');
+      text(now >= max ? 'MAX' : atCap() ? 'CAPPED' : coins(upgradeCost()), x + w - 16, base, small, on ? dark : now >= max ? '#7dffa8' : '#ffd24a', 'right');
       return;
     }
     if (m.key) {
@@ -3363,8 +4080,8 @@ function drawMenu() {
     if (m.id && m.id === landing) text('ON', x + w - 14, base, small, on ? dark : '#7dffa8', 'right');
   });
   const over = menu.rows[picked];
-  if (inStore()) {
-    const key = screen === 'shop' ? shopKey : over.anim, name = over.item || (key && inUse(key)), short = key && name && (over.item || over.anim) ? missing(key, name) : '';
+  if (inStore() || screen === 'closet') {
+    const key = screen === 'animations' ? over.anim : shopKey, name = over.item || (key && inUse(key)), short = key && name && (over.item || over.anim) ? missing(key, name) : '';
     let note = '', color = '#7dffa8';
     if (short) { note = `Locked: needs ${short}`; color = '#ff8a8a'; }
     else if (over.anim) note = 'Press Enter to shop';
@@ -3374,8 +4091,8 @@ function drawMenu() {
     } else if (over.item) note = inUse(key) === name ? 'You are using this one' : 'Press Enter to equip';
     text(note, x, 515, 17, color, 'left');
     if (short && inUse(key) === name) text(`Games use ${CHOICES[key][0]} until your build has it`, x, 533, 13, '#ffffff99', 'left');
-    ctx.fillStyle = '#14121fd0'; ctx.fillRect(510, 436, W - 510, H - 436);
-    buildCard(); pies([575, 491], [795, 491], 32);
+    if (inStore()) { ctx.fillStyle = '#14121fd0'; ctx.fillRect(510, 436, W - 510, H - 436); }
+    if (inStore()) buildCard(); if (inStore()) pies([575, 491], [795, 491], 32);
   }
   if (screen === 'builds' && over.build) as(over.build(), () => { buildCard(true); pies([762, 262], [762, 408], 44); });
   if (screen === 'builds' && !over.build) {
@@ -3384,11 +4101,16 @@ function drawMenu() {
   }
   if (making()) drawMaker();
   if (screen === 'upgrade' && build.top) {
-    text(`${overall()}`, x + w, 128, 50, '#ffd24a', 'right'); text(`OVR, up to ${topOverall(build)}`, x + w - 74, 128, 14, '#ffffffbb', 'right');
-    text(over.stat ? 'Enter or right arrow: +1. Hold right arrow to keep going' : over.cost && asking !== 'max' ? 'Raises every stat to its max' : '', x, 520, 15, '#ffffffbb', 'left');
+    if (capOverall() < 99) text(capNote(), x, 538, 13, '#ffd24a', 'left');
+    text(`${overall()}`, x + w, 128, 50, '#ffd24a', 'right'); text(`OVR, up to ${Math.min(capOverall(), topOverall(build))}`, x + w - 74, 128, 14, '#ffffffbb', 'right');
+    text(over.stat ? 'Enter or right arrow: +1. Hold right arrow to keep going' : over.cost && asking !== 'max' ? 'Raises every stat as far as it can go' : '', x, 520, 15, '#ffffffbb', 'left');
   }
-  if (screen === 'badges' && over.about) text(over.about, x, 520, 15, over.shade === TIER_COLORS[0] ? '#ffffffbb' : over.shade, 'left');
+  if (screen === 'badges') {
+    if (over.about) text(over.about, x, 513, 15, over.shade === TIER_COLORS[0] ? '#ffffffbb' : over.shade, 'left');
+    if (!isOwner()) { const n = over.badge, t = n ? grindTier(n) : 0; text(n && t < 5 ? `Grind: ${grind[n]} / ${GRIND_AT[t]} for ${TIERS[t + 1]}, in Play.  Overall cap: ${capOverall()}` : `${grindLevels()} badge levels ground.  Overall cap: ${capOverall()}`, x, 533, 14, '#ffd24a', 'left'); }
+  }
   if (screen === 'name') text(welcome ? 'This is what other players will see. You can change it later' : 'Letters and numbers, up to 14', x, 365, 16, '#ffffffbb', 'left');
+  if (screen === 'title') text('Shows instead of Legend, only for you. Up to 14 letters', x, 365, 16, '#ffffffbb', 'left');
   if (screen === 'owner') ['Type their player name exactly, pick a rank, and send them the link.', 'It works once per device, and only for that name.', 'They can also claim the coins that come with each rank.'].forEach((str, i) => text(str, x, 365 + i * 22, 15, '#ffffffbb', 'left'));
   if (screen === 'rewards' && over.about) text(over.about, x, 520, 17, over.tint, 'left');
   if (screen === 'rep' || screen === 'rewards') {
@@ -3404,13 +4126,13 @@ function drawMenu() {
     const age = (performance.now() - matchStart) / 1000;
     text(age < 1.5 ? 'Finding a court' + '.'.repeat(1 + Math.floor(age * 3) % 3) : 'Court found!', x, 260, 28, age < 1.5 ? '#fff' : '#3ddc74', 'left');
     ctx.fillStyle = '#ffffff22'; slant(x, 280, w, 12, 5); ctx.fill(); ctx.fillStyle = '#3ddc74'; slant(x, 280, Math.max(12, w * clamp(age / 1.8, 0, 1)), 12, 5); ctx.fill();
-    text('No online yet: solo court, no rep or coins', x, 325, 16, '#ffffff99', 'left');
+    text('No online yet: solo court. Badges count, rep and coins don\'t', x, 325, 16, '#ffffff99', 'left');
   }
   if (screen === 'moves') drawMoveList();
   if (screen === 'camera') text(is3() ? 'In a game, press C to switch angles' : 'Set Player graphics to 3D to use these', x, 390, 16, '#ffffffbb', 'left');
   if (screen === 'controls') text(padName ? 'Controller connected' : 'No controller yet: plug it in and press any button', 725, 128, 16, padName ? '#7dffa8' : '#ffd24a');
   if (screen === 'main') text(`Best score ${best}`, x, 516, 15, '#ffffffbb', 'left');
-  if (!inStore() && !making()) text('\u2191 \u2193 choose    Enter select' + (MENUS[screen].rows.some(m => m.value) ? '    \u2190 \u2192 change' : '') + (screen === 'main' || (welcome && screen === 'name') ? '' : '    Esc back') + (is3() && !menu.lines && screen !== 'camera' ? '    Drag to turn' : ''), 725, 535, 13, '#ffffff99');
+  if (!inStore() && !making()) text('\u2191 \u2193 choose    Enter select' + (MENUS[screen].rows.some(m => m.value) ? '    \u2190 \u2192 change' : '') + (screen === 'main' || (welcome && screen === 'name') ? '' : '    Esc back') + (is3() && !menu.lines && !viewing() ? '    Drag to turn' : ''), 725, 535, 13, '#ffffff99');
   if (!menu.lines && !live) {
     if (screen === 'face' && is3()) {      // close-up
       const whole = FRAME, zoom = 10.5 / tall(), turn = spinAngle;
@@ -3422,8 +4144,12 @@ function drawMenu() {
       cfg.hat = hat;
       FRAME = whole; spinAngle = turn;
     } else {
+      if (screen === 'closet' && !WEAR.includes(shopKey)) { drawShelfDemo(shopKey, over.item || cfg[shopKey]); return; }
+      const worn = cfg[shopKey], trying = screen === 'closet' && over.item;
+      if (trying) cfg[shopKey] = over.item;       // try it on before you buy
       const show = () => drawPreview(stage(), 488, screen === 'main' ? 2.2 : stage() < 700 ? 1.75 : 2, screen === 'emotes' ? over.id || landing : null);
       if (over.build) as(over.build(), show); else show();
+      if (trying) cfg[shopKey] = worn;
     }
   }
 }
@@ -3431,7 +4157,7 @@ function drawMenu() {
 function draw() { drawScene(); drawPlate(); }
 function drawScene() {
   if (is3()) {
-    const live = state === 'menu' && (screen === 'camera' || inStore() || making());
+    const live = state === 'menu' && (viewing() || inStore() || making());
     if (state === 'menu') { if (inStore()) { if (!cam || cam.name !== 'Show') runDemo(STEP); cam.shift = 255; } else if (making()) { if (!cam || cam.name !== 'Make') moveCamera(0); } else if (live) { moveCamera(0); cam.shift = 235; holdBall(); } else if (!cam) moveCamera(0); }
     const mine2 = landing, t = tryOn();
     if (t) landing = t.key === 'landing' ? t.name : 'none';       // act out the clip on the shelf
@@ -3507,9 +4233,13 @@ function sharpen() {                    // draw at the screen's real resolution,
   ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
 }
 function frame(now) {
+  const gap = now - last;
   if (gl3) sharpen();
   readPad(Math.max(0, Math.min(0.05, (now - last) / 1000)));
   bank += Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;
+  if (fancy && state === 'play' && gl3) {          // about two seconds of slow frames in a row
+    pace += (Math.min(100, gap) - pace) * 0.05; paced = pace > 30 ? paced + 1 : 0; if (paced > 60) fancy = false;
+  }
   while (bank >= STEP) { if (state === 'play') { stepKeys(STEP); step(STEP); if (teaching()) stepCoach(STEP); } else if (inStore() && is3()) runDemo(STEP); else if (making()) stepMaker(STEP); bank -= STEP; }
   if (state === 'menu' && screen === 'match' && performance.now() - matchStart > 1900) startGame('play');
   draw(); if (teaching()) drawCoach(); else if (state !== 'menu') drawLandingMenu();
@@ -3518,7 +4248,6 @@ function frame(now) {
 }
 // ---------- Opening: the name, then it blows away ----------
 const intro = { on: true, start: 0, bits: null, art: null, hold: 2 };
-let fontReady = false;
 try { Promise.all([document.fonts.load('800 40px Hoops'), document.fonts.load('700 20px Hoops')]).then(() => { fontReady = true; court = null; }, () => { fontReady = true; }); } catch { fontReady = true; }
 function drawIntro(now) {
   if (!intro.on) return;
@@ -3553,7 +4282,17 @@ function drawIntro(now) {
 }
 const skipIntro = () => { if (!intro.on) return false; intro.on = false; return true; };
 
-reset(); newAct();
+function ownerPerks() {                          // once per device, and only after the real key checked out
+  if (kept('hoops-perks') === 1) return;
+  wallet.coins = Math.max(OWNER_COINS, wallet.coins); rep.points = Math.max(LEGEND.at, rep.points); rep.fx = LOGO; profile.title ||= 'GOAT Legend';
+  saveWallet(); saveRep(); keep('hoops-profile', profile); keep('hoops-perks', 1);
+}
+async function checkOwner() {                     // a made-up owner key in the save doesn't count
+  if (!isOwner()) return;
+  try { const test = bytesOf('owner'); if (await signedByOwner(await crypto.subtle.sign(SIGNING, await ownerKey(kept('hoops-owner')), test), test)) return ownerPerks(); } catch { if (!globalThis.crypto?.subtle) return; }
+  keep('hoops-owner'); location.reload();
+}
+reset(); newAct(); checkOwner();
 if (welcome) screen = 'name';
 readLink();
 requestAnimationFrame(frame);
