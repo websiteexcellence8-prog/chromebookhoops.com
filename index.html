@@ -89,10 +89,38 @@ const CHOICES = {
   hair: ['Low Cut', 'Skin Fade', 'Waves', 'Short Fro', 'Big Afro', 'Braids', 'Long Braids', 'Short Dreads', 'Long Dreads'], beard: ['Chin Beard', 'Goatee', 'Full Beard', 'Stubble', 'None'],
   sound: ['On', 'Off'], clock: ['Off', 'On'], green: ['Huge', 'Medium', 'Small'], graphics: ['3D', 'Flat'],
   jumper: ['Patty Mills', 'Stephen Curry', 'Kevin Durant', 'Ray Allen', 'Michael Porter Jr.'],
-  dribble: ['Basic', 'Ja Morant', 'Zach LaVine', 'Kyrie Irving', 'Giannis', 'My Dribble'], move: ['Crossover', 'Between the Legs', 'Behind the Back', 'Spin Move'],
+  dribble: ['Basic', 'Ja Morant', 'Zach LaVine', 'Kyrie Irving', 'Giannis', 'My Dribble', 'Quick', 'Trae Young', 'Derrick Rose', 'Street'],
+  move: ['Crossover', 'Between the Legs', 'Behind the Back', 'Spin Move', 'Curry Cross', 'Pippen Wrap', 'Snatch Back', 'Trae Escape', 'Shammgod', 'Half Spin', 'Hang Hesi', 'Rose Combo', 'Trae Combo', 'Killer Combo'],
+  sizeup: ['Basic', 'Derrick Rose', 'Trae Young', 'Kyrie Irving', 'Street'],
   stepback: ['Basic', 'Side Step', 'Spin Back', 'James Harden'], dunk: ['One Hand', 'Two Hand', 'Tomahawk', 'Windmill', '360', 'Between the Legs'],
   camera: ['2K', '2K Low', 'Side'], zoom: SCALE, height: SCALE,
 };
+// ---------- 15,000 clothes: every cut in every design in every color, plus the originals. Nothing is stored, they're all worked out from their name
+const COLORS = [      // [name, main, second]
+  ['Snow', '#f4f5f7', '#c8142a'], ['Onyx', '#131316', '#e8e8ec'], ['Crimson', '#a3121f', '#f4e9d8'], ['Volt', '#c9f227', '#17171b'], ['Royal', '#1f45c9', '#ffffff'], ['Midnight', '#141c3f', '#7fb4ff'], ['Sunset', '#ff7a3c', '#5a1f7a'], ['Bubblegum', '#ff8ccb', '#ffffff'],
+  ['Mint', '#9fe8c4', '#1c5a48'], ['Grape', '#5c2a9e', '#ffd24a'], ['Lakeside', '#2a7f9e', '#ffe9b0'], ['Sand', '#d8c39a', '#5a4326'], ['Olive', '#5d6633', '#e8dfb0'], ['Rust', '#a4481f', '#f6d9b8'], ['Slate', '#5a6472', '#ffb03a'], ['Ash', '#a9adb4', '#1b1b20'],
+  ['Gold', '#d9a01e', '#2a1a08'], ['Copper', '#b8693a', '#1c2f3a'], ['Emerald', '#0f8a54', '#ffffff'], ['Forest', '#1d4a2c', '#f0b83a'], ['Teal', '#12918c', '#ff6fb0'], ['Aqua', '#4fd6e0', '#14306b'], ['Sky', '#8cc6f5', '#ffffff'], ['Ice', '#d6eef8', '#2f7fc4'],
+  ['Lavender', '#b9a3ec', '#3a2470'], ['Violet', '#8a3ff0', '#c9ff5a'], ['Magenta', '#d41f8c', '#17171b'], ['Rose', '#e8637e', '#5a1022'], ['Peach', '#ffc09a', '#b8402a'], ['Coral', '#ff6b5e', '#0f4a5c'], ['Cherry', '#d61f3c', '#111114'], ['Wine', '#5e1226', '#e0b0a0'],
+  ['Chocolate', '#4a2c1c', '#f0d2a8'], ['Mocha', '#8a6a4f', '#fff3e0'], ['Cream', '#f6ead0', '#8f2a1c'], ['Lemon', '#ffe65a', '#2f3fb0'], ['Mustard', '#c99a1a', '#3a1f4a'], ['Lime', '#8ee03a', '#ffffff'], ['Jade', '#3aa88a', '#fff0c0'], ['Denim', '#3a5a8a', '#e8c890'],
+  ['Cobalt', '#0f5fd6', '#ff8a1f'], ['Steel', '#7d8fa3', '#0f1c2c'], ['Smoke', '#3a3c44', '#9fe8ff'], ['Carbon', '#24262b', '#ff3b30'], ['Plum', '#6b2a5c', '#ffc2e8'], ['Orchid', '#c878d8', '#2a1040'], ['Tangerine', '#ff9420', '#ffffff'], ['Brick', '#7f2e22', '#c8d0d8'],
+  ['Seafoam', '#7fd8b8', '#ff7a5c'], ['Galaxy', '#2b1a5e', '#ff7ae0'],
+];
+const LOOKS = ['Solid', 'Pinstripe', 'Striped', 'Checkered', 'Camo', 'Digital Camo', 'Tie-Dye', 'Plaid', 'Polka Dot', 'Splatter', 'Bolt', 'Star', 'Rose', 'Bandana', 'Triangle', 'Zigzag', 'Flame', 'Fade', 'Marble', 'Honeycomb', 'Leopard', 'Brush', 'Block', 'Split', 'Graphic'];
+const CUTS = {        // [what the piece is, price]
+  shirt: { Tee: [{ sleeve: 0.62 }, 800], 'Long Sleeve': [{ sleeve: 1, slim: true }, 1200], Hoodie: [{ sleeve: 1, hood: true }, 2500], 'Cut-Off Hoodie': [{ hood: true }, 2200], Crewneck: [{ sleeve: 1 }, 1800], Jersey: [{ number: true }, 3000], 'Track Jacket': [{ sleeve: 1, zip: true }, 3200] },
+  pants: { Shorts: [{}, 900], Sweatpants: [{ long: true }, 1200], 'Track Pants': [{ long: true, stripe: true }, 1800], Cargos: [{ long: true, pockets: true }, 2600], Jeans: [{ long: true, jean: true }, 2200] },
+};
+const WORDS = ['HOOPS', 'GREEN', 'BUCKET', 'CLUTCH', 'SPLASH', 'ANKLES', 'RIM', 'GOATED', 'DIME', 'SWISH'], CLASSICS = { shirt: [...CHOICES.shirt], pants: [...CHOICES.pants] }, RACK = { shirt: {}, pants: {} };
+const lightness = hex => (parseInt(hex.slice(1, 3), 16) * 0.3 + parseInt(hex.slice(3, 5), 16) * 0.59 + parseInt(hex.slice(5, 7), 16) * 0.11) / 255;
+{
+  let left = 15000 - CLASSICS.shirt.filter(n => n !== 'None').length - CLASSICS.pants.length;
+  for (const key of ['shirt', 'pants']) for (const cut in CUTS[key]) LOOKS.forEach((look, n) => COLORS.forEach(([color, main, second], c) => {
+    if (left <= 0) return; left--;
+    const [piece, price] = CUTS[key][cut], name = [color, look === 'Solid' ? '' : look, cut].filter(Boolean).join(' '), third = lightness(main) > 0.55 ? '#1a1a20' : '#ffffff';
+    RACK[key][name] = { ...piece, name, cut, look, tint: color, color: main, second, third, tile: true, price: price + (n ? 300 + n * 100 : 0), cuff: second, trim: [second, second], ...(piece.number || look === 'Graphic' ? { print: key === 'shirt' ? look === 'Graphic' ? WORDS[c % WORDS.length] : String(c * 7 % 100) : '', ink: second } : {}) };
+    CHOICES[key].push(name);
+  }));
+}
 const DEFAULTS = { zoom: '5', height: '5', fbx: '50', fby: '45' };
 const WEAR = ['hat', 'neck', 'shirt', 'pants', 'sleeves', 'shoes', 'tattoos'];        // things you have to own. The first of each is what a new player starts with
 const cfg = {};
@@ -416,8 +444,8 @@ function arrowMove() {
   if (side && down) sizeUp();
   else if (side || up || down) dribbleMove(side && up ? (mine ? 'In and Out' : 'Spin Move') : side ? (mine ? 'Hesitation' : 'Crossover') : up ? 'Between the Legs' : 'Behind the Back', sprinting(), 1, true);
 }
-const NUMBER_MOVES = ['Crossover', 'Between the Legs', 'Behind the Back', 'Hesitation', 'In and Out', 'Spin Move'];      // keys 1 to 6, and 7 is a size-up
-const GAME_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyS', 'KeyA', 'KeyD', 'KeyL', 'KeyC', 'KeyT', 'KeyR', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Space', 'ShiftLeft', 'ShiftRight', 'Enter', 'Escape'];
+const NUMBER_MOVES = { 1: 'Crossover', 2: 'Between the Legs', 3: 'Behind the Back', 4: 'Hesitation', 5: 'In and Out', 6: 'Spin Move', 8: 'Curry Cross', 9: 'Snatch Back', 0: 'Shammgod' };      // 7 is a size-up
+const GAME_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyS', 'KeyA', 'KeyD', 'KeyL', 'KeyC', 'KeyT', 'KeyR', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'Space', 'ShiftLeft', 'ShiftRight', 'Enter', 'Escape'];
 addEventListener('keydown', e => {
   if (intro.on && !e.ctrlKey && !e.metaKey && !e.altKey) { skipIntro(); e.preventDefault(); return; }
   if (!intro.on && isTyping() && typeKey(e)) { e.preventDefault(); return; }
@@ -444,7 +472,7 @@ addEventListener('keydown', e => {
   else if (dKey.on && e.code.startsWith('Arrow')) dKeyArrow(e.code);
   else if (e.code === 'KeyT') startTakeover();
   else if (e.code === 'Digit7') sizeUp();
-  else if (e.code.startsWith('Digit')) dribbleMove(NUMBER_MOVES[e.code[5] - 1], sprinting());
+  else if (e.code.startsWith('Digit')) dribbleMove(NUMBER_MOVES[e.code[5]], sprinting());
 });
 addEventListener('keyup', e => {
   keys[e.code] = false;
@@ -529,11 +557,27 @@ const option = (key, label) => ({ label, value: () => cfg[key], act: by => chang
 const opens = (label, name) => ({ label, opens: name, act: () => openMenu(name) });
 const slider = (key, label) => ({ label, key, value: () => key === 'weight' ? `${build.weight} lb` : key === 'height' || key === 'wing' ? feet(build[key]) : build[key],
   act: by => setBuild(key, build[key] + by) });
-const CLIPS = { jumper: 1, dribble: 1, move: 1, stepback: 1, dunk: 1 };
+const CLIPS = { jumper: 1, dribble: 1, move: 1, sizeup: 1, stepback: 1, dunk: 1 };
 const clip = (key, label) => ({ label, anim: key, value: () => key === 'landing' ? LANDINGS.find(l => l.id === landing).name : cfg[key], act: () => openShelf(key) });
 const shelfRow = (key, label) => ({ label, value: () => cfg[key], act: () => openShelf(key) });
-const goBack = () => welcome ? (screen === 'face' ? openMenu('name') : 0) : screen === 'create' ? lastStop() : openMenu(MENUS[screen].back || 'main');
+const goBack = () => rackUp() ? 0 : welcome ? (screen === 'face' ? openMenu('name') : 0) : screen === 'create' ? lastStop() : openMenu(MENUS[screen].back || 'main');
 const BACK = { label: 'Back', act: goBack };
+const rack = { cut: '', look: '' }, plural = cut => /s$/.test(cut) ? cut : `${cut}s`;      // which rail of clothes you're looking at
+const rackCounts = {}; for (const key in RACK) for (const q of Object.values(RACK[key])) { rackCounts[q.cut] = (rackCounts[q.cut] || 0) + 1; rackCounts[`${q.look} ${q.cut}`] = (rackCounts[`${q.look} ${q.cut}`] || 0) + 1; }
+const rackName = (color, look, cut) => [color, look === 'Solid' ? '' : look, cut].filter(Boolean).join(' ');
+function closetRows() {
+  const key = shopKey, row = name => ({ label: name === 'None' && key === 'shirt' ? 'Shirtless' : name, item: name, price: PRICES[key][name], act: () => buyOrEquip(name) }), list = names => names.map(row).sort((a, b) => a.price - b.price);
+  if (!RACK[key]) return [...list(Object.keys(PRICES[key])), BACK];
+  const go = (cut, look) => () => { rack.cut = cut; rack.look = look; openMenu('closet'); picked = Math.max(0, closetRows().findIndex(m => m.item === inUse(key))); };
+  if (!rack.cut) return [...Object.keys(CUTS[key]).map(cut => ({ label: plural(cut), note: `${coins(rackCounts[cut])} styles  \u203a`, ready: true, show: rackName('Onyx', 'Solid', cut), act: go(cut, '') })), ...list(CLASSICS[key]), BACK];
+  if (!rack.look) return [...LOOKS.map(look => ({ label: look, note: `${rackCounts[`${look} ${rack.cut}`]} colors  \u203a`, ready: true, show: rackName('Crimson', look, rack.cut), act: go(rack.cut, look) })), BACK];
+  return [...COLORS.map(([color, main, second]) => ({ ...row(rackName(color, rack.look, rack.cut)), label: color, swatch: [main, second] })).filter(m => m.price), BACK];
+}
+function rackUp() {                              // Back goes up one rail at a time
+  if (screen !== 'closet' || !rack.cut) return false;
+  const was = rack.look || plural(rack.cut); if (rack.look) rack.look = ''; else rack.cut = '';
+  openMenu('closet'); picked = Math.max(0, closetRows().findIndex(m => m.label === was)); return true;
+}
 const MENUS = {
   main: { title: 'CHROMEBOOK HOOPS', rows: [
     { ...opens('Play', 'play'), icon: 'ball', about: 'Quick Matchmaking, Practice' },
@@ -572,8 +616,8 @@ const MENUS = {
   clothes: { title: 'CLOTHES', back: 'style', rows: [shelfRow('hat', 'Hats'), shelfRow('shirt', 'Shirts'), shelfRow('pants', 'Pants'), shelfRow('shoes', 'Shoes'), shelfRow('neck', 'Chains'), shelfRow('sleeves', 'Leg sleeves'), shelfRow('tattoos', 'Tattoos'), BACK] },
   closet: {
     get back() { return WEAR.includes(shopKey) ? 'clothes' : 'style'; },
-    get title() { return { hat: 'HATS', neck: 'CHAINS', shirt: 'SHIRTS', pants: 'PANTS', sleeves: 'LEG SLEEVES', shoes: 'SHOES', tattoos: 'TATTOOS', meter: 'SHOT METERS', greenfx: 'GREEN EFFECTS', trail: 'BALL TRAILS' }[shopKey]; },
-    get rows() { return [...Object.entries(PRICES[shopKey]).sort((a, b) => a[1] - b[1]).map(([name, price]) => ({ label: name === 'None' && shopKey === 'shirt' ? 'Shirtless' : name, item: name, price, act: () => buyOrEquip(name) })), BACK]; },
+    get title() { return { hat: 'HATS', neck: 'CHAINS', shirt: 'SHIRTS', pants: 'PANTS', sleeves: 'LEG SLEEVES', shoes: 'SHOES', tattoos: 'TATTOOS', meter: 'SHOT METERS', greenfx: 'GREEN EFFECTS', trail: 'BALL TRAILS' }[shopKey] && (rack.look ? `${rack.look} ${rack.cut}` : rack.cut ? plural(rack.cut) : { hat: 'HATS', neck: 'CHAINS', shirt: 'SHIRTS', pants: 'PANTS', sleeves: 'LEG SLEEVES', shoes: 'SHOES', tattoos: 'TATTOOS', meter: 'SHOT METERS', greenfx: 'GREEN EFFECTS', trail: 'BALL TRAILS' }[shopKey]).toUpperCase(); },
+    get rows() { return closetRows(); },
   },
   court: { title: 'COURTS', back: 'play', rows: [option('court', 'Court'), { label: 'Play here', act: () => startGame('play') }, BACK] },
   rep: { title: 'REP', get rows() { return [opens('Rep Rewards', 'rewards'), { label: 'Floor effect', value: () => floors().includes(rep.fx) ? rep.fx : 'None', act: by => { rep.fx = cycle(floors(), rep.fx, by); saveRep(); } }, ...(isOwner() ? [{ ...opens('Legend name', 'title'), note: profile.title || 'Legend' }, ...(ownerNow ? [opens('Give rep to a player', 'owner')] : [])] : []), BACK]; } },
@@ -592,11 +636,11 @@ const MENUS = {
   ]; } },
   animations: { title: 'ANIMATIONS', back: 'style', rows: [
     clip('jumper', 'Jump shot'), clip('dribble', 'Dribble style'), clip('move', 'Dribble move (D)'), clip('stepback', 'Step back (A)'), clip('dunk', 'Dunk'),
-    clip('landing', 'Shot landing (L)'), BACK,
+    clip('landing', 'Shot landing (L)'), clip('sizeup', 'Size-up (7)'), BACK,
   ] },
   shop: {
     back: 'animations',
-    get title() { return { jumper: 'JUMP SHOTS', dribble: 'DRIBBLE STYLES', move: 'DRIBBLE MOVES', stepback: 'STEP BACKS', dunk: 'DUNKS', landing: 'LANDINGS' }[shopKey]; },
+    get title() { return { jumper: 'JUMP SHOTS', dribble: 'DRIBBLE STYLES', move: 'DRIBBLE MOVES', sizeup: 'SIZE-UPS', stepback: 'STEP BACKS', dunk: 'DUNKS', landing: 'LANDINGS' }[shopKey]; },
     get rows() {                                   // cheapest first
       return [...Object.entries(PRICES[shopKey]).sort((a, b) => a[1] - b[1]).map(([name, price]) => ({
         label: shopKey === 'landing' ? LANDINGS.find(l => l.id === name).name : name, item: name, price, act: () => buyOrEquip(name),
@@ -630,7 +674,7 @@ const MENUS = {
   } },
   help: { title: 'HELP', back: 'settings', rows: [BACK], lines: [
     ['Arrows', 'Move in any direction'], ['Space', 'Jump'], ['S', 'Hold, then let go in the green to shoot'], ['S', 'While driving: layup, or dunk if you hold Shift to sprint'],
-    ['A', 'Step back'], ['D', 'Hold it and tap an arrow: dribble moves.  Tap it alone: your equipped move'], ['T', 'Takeover, when the meter is full'], ['L', 'Change your emote during a game'], ['C', 'Change the camera during a game'], ['Esc', 'Main menu'],
+    ['A', 'Step back'], ['D', 'Hold it and tap an arrow: dribble moves.  Tap it alone: your equipped move'], ['1 to 0', 'Every dribble move has a number.  7: size-up  8: Curry cross  9: snatch back  0: Shammgod'], ['T', 'Takeover, when the meter is full'], ['L', 'Change your emote during a game'], ['C', 'Change the camera during a game'], ['Esc', 'Main menu'],
     ['Play', 'Solo court: grind badges here. Rep and coins will come from online games'], ['Practice', 'No score, and the ball comes right back'],
   ] },
   emotes: { title: 'EMOTES', back: 'style', rows: [
@@ -853,17 +897,22 @@ const JUMPERS = {
   'Michael Porter Jr.': { time: 0.78, hop: 370, kick: 2, wide: 1.05, pose: [[0, 20, 100, 0], [0.25, 12, 112, 12], [0.5, 6, 174, 4], ...RELEASE] },
 };
 // Dribble styles. rate: speed; high: bounce height; cross: switches hands every so many bounces (0 = never)
+// st, the stance (from the 2K22 clip: bent low, feet wide, off arm out): drop, lean, feet apart, ball-side foot back, off hand [forward, height, out], rock
 const DRIBBLES = {
-  Basic: { rate: 7.1, high: 62, cross: 0, lean: 0 },
-  'Ja Morant': { rate: 10.5, high: 44, cross: 3, lean: 0.07 },
-  'Zach LaVine': { rate: 7.6, high: 58, cross: 4, lean: 0.04 },
-  'Kyrie Irving': { rate: 9.4, high: 46, cross: 1, lean: 0.06 },
-  'Giannis': { rate: 5.7, high: 78, cross: 0, lean: 0.02 },
-  'My Dribble': { rate: 7.1, high: 62, cross: 0, lean: 0, clip: true },
+  Basic: { rate: 7.1, high: 60, cross: 0, st: { drop: 13, lean: 0.36, apart: 16, ahead: 8, off: [20, 82, 27], rock: 0.02 } },
+  'Ja Morant': { rate: 10.5, high: 44, cross: 3, st: { drop: 20, lean: 0.5, apart: 19, ahead: 13, off: [6, 76, 36], rock: 0.07 } },
+  'Zach LaVine': { rate: 7.6, high: 56, cross: 4, st: { drop: 12, lean: 0.32, apart: 17, ahead: 14, off: [14, 72, 30], rock: 0.03 } },
+  'Kyrie Irving': { rate: 9.4, high: 44, cross: 1, st: { drop: 23, lean: 0.58, apart: 22, ahead: 3, off: [27, 62, 24], rock: 0.09 } },
+  'Giannis': { rate: 5.7, high: 74, cross: 0, st: { drop: 8, lean: 0.28, apart: 15, ahead: 15, off: [24, 94, 26], rock: 0.02 } },
+  'My Dribble': { rate: 7.1, high: 60, cross: 0, clip: true, st: { drop: 21, lean: 0.5, apart: 21, ahead: 10, off: [20, 72, 30], rock: 0.03 } },
+  Quick: { rate: 11.4, high: 38, cross: 0, st: { drop: 25, lean: 0.64, apart: 23, ahead: 11, off: [14, 66, 41], rock: 0.04 } },
+  'Trae Young': { rate: 9.9, high: 42, cross: 2, st: { drop: 21, lean: 0.55, apart: 20, ahead: 9, off: [26, 68, 25], rock: 0.11 } },
+  'Derrick Rose': { rate: 8.3, high: 50, cross: 2, st: { drop: 16, lean: 0.42, apart: 24, ahead: -6, off: [8, 74, 42], rock: 0.13 } },
+  Street: { rate: 7.8, high: 46, cross: 5, st: { drop: 28, lean: 0.7, apart: 27, ahead: 17, off: [-10, 78, 44], rock: 0.08 } },
 };
 // Your own dribble, taken from Dribble.fbx (21 frames that loop). Each frame: right hand from the shoulder, elbow, fingers, ball (its height is from the floor), left hand
 const MY_DRIBBLE = {
-  hip: 57.0, lean: 0.352, nod: -0.17, time: 0.7, leftElbow: [-0.87, -0.34, -0.36],
+  hip: 54, lean: 0.5, nod: -0.2, time: 0.7, leftElbow: [-0.8, 0.05, -0.9],
   feet: { 1: { p: [-13.2, 22.3], turn: 0.96, knee: [0.82, -0.13, 0.56] }, '-1': { p: [19.1, -22.7], turn: -0.51, knee: [0.92, 0.33, -0.2] } },
   frames: [
     [17.1, -6.7, 26.8, -0.51, -0.7, 0.5, 0.83, 0.28, 0.49, 30.4, 79, 23.4, -3.8, -49.6, -21.9],
@@ -897,6 +946,24 @@ const MOVES = {
   'Spin Move': { time: 0.56, far: 150, spin: true, deep: 18, roll: 0.2, dip: 0.35 },
   Hesitation: { time: 0.42, far: 30, stay: true, high: 24, deep: 3, roll: 0.08, dip: 0.1 },
   'In and Out': { time: 0.5, far: 125, stay: true, inward: true, deep: 20, roll: 0.3, dip: 0.42 },
+  // back: slides away from the hoop. off: where the free arm goes [forward, height, out]
+  'Curry Cross': { time: 0.5, far: 235, arc: [[18, -50], [33, 6], [15, 50]], deep: 27, roll: 0.46, dip: 0.58, off: [2, 92, 50] },
+  'Pippen Wrap': { time: 0.56, far: 225, arc: [[8, -47], [-29, 2], [18, 50]], deep: 21, roll: 0.42, dip: 0.44, off: [16, 98, 46] },
+  'Snatch Back': { time: 0.52, far: 175, back: 1.5, arc: [[32, -40], [26, 2], [8, 46]], deep: 19, roll: 0.24, dip: 0.3, off: [26, 84, 38] },
+  'Trae Escape': { time: 0.58, far: 215, back: 0.8, arc: [[24, -44], [1, 0], [10, 52]], deep: 24, roll: 0.36, dip: 0.4, split: 28, off: [24, 78, 44] },
+  Shammgod: { time: 0.66, far: 165, arc: [[25, -45], [39, -22], [18, 46]], deep: 26, roll: 0.44, dip: 0.62, off: [34, 60, 20] },
+  'Half Spin': { time: 0.6, far: 90, stay: true, half: true, high: 6, deep: 20, roll: 0.24, dip: 0.36, off: [20, 90, 40] },
+  'Hang Hesi': { time: 0.62, far: 45, stay: true, high: 34, deep: -2, roll: 0.14, dip: 0.02, off: [6, 100, 44] },
+};
+// Moves in a row: [move, how big]. The size-up button plays the set you equipped
+const COMBOS = {
+  'Rose Combo': [['Hang Hesi', 0.6], ['Crossover', 0.6], ['Curry Cross', 1]], 'Trae Combo': [['Between the Legs', 0.55], ['Behind the Back', 0.6], ['Trae Escape', 1]],
+  'Killer Combo': [['In and Out', 0.6], ['Between the Legs', 0.5], ['Shammgod', 0.9], ['Pippen Wrap', 1]],
+};
+const SIZE_UPS = {
+  Basic: [['Crossover', 0.35], ['Between the Legs', 0.35], ['Hesitation', 0.35]], 'Derrick Rose': [['Crossover', 0.45], ['Crossover', 0.45], ['Hang Hesi', 0.5]],
+  'Trae Young': [['Between the Legs', 0.4], ['Between the Legs', 0.4], ['Behind the Back', 0.35]], 'Kyrie Irving': [['In and Out', 0.35], ['Crossover', 0.35], ['Behind the Back', 0.35], ['Between the Legs', 0.35]],
+  Street: [['Half Spin', 0.5], ['Between the Legs', 0.4], ['Shammgod', 0.35], ['Hesitation', 0.4]],
 };
 const STEP_BACKS = {
   Basic: { time: 0.24, back: 1, aside: 0, hop: 260 }, 'Side Step': { time: 0.24, back: 0.45, aside: 0.95, hop: 240 },
@@ -915,8 +982,9 @@ const DUNKS = {
 // Store prices, in coins. The best ones cost the most, jump shots above all.
 const PRICES = {
   jumper: { 'Patty Mills': 3000, 'Ray Allen': 4000, 'Michael Porter Jr.': 4200, 'Kevin Durant': 4700, 'Stephen Curry': 5000 },
-  dribble: { 'My Dribble': 1000, Basic: 1000, Giannis: 2000, 'Zach LaVine': 2800, 'Ja Morant': 3500, 'Kyrie Irving': 4000 },
-  move: { Crossover: 1000, 'Between the Legs': 1500, 'Behind the Back': 2000, 'Spin Move': 2500 },
+  dribble: { 'My Dribble': 1000, Basic: 1000, Giannis: 2000, 'Zach LaVine': 2800, 'Derrick Rose': 3200, 'Ja Morant': 3500, 'Trae Young': 3800, 'Kyrie Irving': 4000, Street: 4200, Quick: 4500 },
+  move: { Crossover: 1000, 'Between the Legs': 1500, 'Behind the Back': 2000, 'Spin Move': 2500, 'Hang Hesi': 1800, 'Half Spin': 2800, 'Snatch Back': 3000, 'Pippen Wrap': 3200, 'Curry Cross': 3500, Shammgod: 3800, 'Trae Escape': 4000, 'Rose Combo': 4300, 'Trae Combo': 4600, 'Killer Combo': 5000 },
+  sizeup: { Basic: 1000, 'Derrick Rose': 3000, 'Trae Young': 3500, 'Kyrie Irving': 4200, Street: 4800 },
   stepback: { Basic: 1000, 'Side Step': 1800, 'Spin Back': 2400, 'James Harden': 3500 },
   dunk: { 'One Hand': 1000, 'Two Hand': 1200, Tomahawk: 2200, Windmill: 3000, '360': 3800, 'Between the Legs': 4500 },
   landing: { none: 1000, 'guns out': 2500, windmill: 2500 },
@@ -931,6 +999,7 @@ const PRICES = {
   greenfx: { Goat: 0, Lightning: 3000, Flames: 3000, Splash: 3500, Roses: 4000, Money: 5000, 'Top Dog': 6000, Fireworks: 3500, Tornado: 4000, 'Black Hole': 9000, Galaxy: 8000, 'Ice Blast': 4000, Phoenix: 9000, Dragon: 12000, Volcano: 5000, Meteor: 5000, Shark: 7000, Ghosts: 4000, Bats: 3500, Butterflies: 3500, Sakura: 4000, Hearts: 3000, Diamonds: 10000, Disco: 5000, Lasers: 4500, Pixels: 3500, Portal: 8000, Toxic: 4500, Crown: 8000, 'Angel Wings': 9000 },
   trail: { Classic: 0, Comet: 1500, Rainbow: 2500, Fire: 3000, Ice: 3000, Smoke: 2000, Bubbles: 2000, Stars: 3500, Hearts: 3000, Electric: 4500, Slime: 3000, Pixels: 3500, Petals: 3500, Cash: 5000, Notes: 3500, Ribbon: 4000, Galaxy: 8000, 'Gold Dust': 10000 },
 };
+for (const key in RACK) for (const name in RACK[key]) PRICES[key][name] = RACK[key][name].price;
 const wallet = { coins: START_COINS, owned: {} };
 try { const saved = JSON.parse(localStorage.getItem('hoops-wallet')); if (saved && Number.isFinite(saved.coins) && saved.owned) Object.assign(wallet, saved); } catch {}
 for (const key in PRICES) {                      // the first of each kind, and whatever was already in use, is yours
@@ -972,7 +1041,7 @@ function tryOn() {                               // the clip being previewed
 }
 const equipped = key => { const t = tryOn(); return t && t.key === key ? t.name : !missing(key) ? cfg[key] : CHOICES[key][0]; };
 const animShelf = key => key === 'landing' || !!CLIPS[key];
-function openShelf(key) { shopKey = key; const to = animShelf(key) ? 'shop' : 'closet'; openMenu(to); picked = Math.max(0, MENUS[to].rows.findIndex(m => m.item === inUse(key))); }
+function openShelf(key) { shopKey = key; rack.cut = rack.look = ''; const to = animShelf(key) ? 'shop' : 'closet'; openMenu(to); picked = Math.max(0, MENUS[to].rows.findIndex(m => m.item === inUse(key))); }
 function buyOrEquip(name) {
   const key = shopKey, price = PRICES[key][name];
   if (missing(key, name)) { asking = ''; return beep(140, 0.15, 'sawtooth'); }
@@ -991,7 +1060,8 @@ const jumper = () => JUMPERS[equipped('jumper')], dribbling = () => DRIBBLES[equ
 const ease = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 const handSign = () => camera() !== 'Side' || Math.sin(player.yaw) >= 0 ? 1 : -1;
 function dribbleMove(name = equipped('move'), boost = false, soft = 1, chain = false) {
-  const p = player;
+  const p = player, set = COMBOS[name];
+  if (set) { if (p.queue.length) return; dribbleMove(set[0][0], boost, set[0][1], true); if (p.move) p.queue = [...p.queue, ...set.slice(1).map(([n, k]) => [n, boost, k])]; return; }
   if (p.move && p.move.t > 0.12 && ball.held && !p.charging) {              // pressed early: comes right after this one, and a different move can wait behind that
     const next = p.queue[p.queue.length - 1];
     if (!next || (p.queue.length < 2 && (chain || next[0] !== name))) p.queue.push([name, boost, soft]);
@@ -1001,11 +1071,15 @@ function dribbleMove(name = equipped('move'), boost = false, soft = 1, chain = f
   const kind = MOVES[name], from = squareHand(), to = kind.stay ? from : -from, hoop = toHoop(), [mx, mz, hard] = steer();
   p.face = hoopSide(); p.aim = heading(hoop.x, hoop.z);                    // stays square to the hoop
   const rx = -Math.cos(p.aim), rz = Math.sin(p.aim);                       // his right
-  let x = rx * to + hoop.x * (kind.spin ? 0.9 : 0.1), z = rz * to + hoop.z * (kind.spin ? 0.9 : 0.1);
+  const ahead = kind.back ? -kind.back : kind.spin ? 0.9 : 0.1;
+  let x = rx * to + hoop.x * ahead, z = rz * to + hoop.z * ahead;
   if (hard > 0.05) { x += mx * 0.8; z += mz * 0.8; const along = (x * rx + z * rz) * to; if (along < 0.45) { x += rx * to * (0.45 - along); z += rz * to * (0.45 - along); } }      // the left stick bends it
   const size = Math.hypot(x, z) || 1, far = kind.far * (0.7 + build.handles * 0.0036) * (hot('Playmaker') ? 1.3 : 1) * (boost ? 1.25 : 1) * soft * (hard > 0.05 ? 1.12 : 1) * (p.sinceMove < 0.25 ? 1 + 0.05 * badge('Handles for Days') : 1);
   const s = Math.sin(p.yaw), c = Math.cos(p.yaw), k = tall(), bx = (ball.x - p.x) / k, bz = (ball.z - p.z) / k;
-  p.move = { ...kind, name, t: 0, from, to, far, x: x / size, z: z / size, side: (x * rx + z * rz) * to / size * far, soft, vx: p.vx, vz: p.vz, start: [bx * s + bz * c, (p.y - ball.y) / k, bz * s - bx * c] };
+  // no two in a row look the same: lower, wider or tighter each time
+  const v = quiet || showing() ? 0 : p.variety = ((p.variety || 0) + 1) % 4, deepBy = [1, 1.22, 0.86, 1.1][v], rollBy = [1, 0.8, 1.25, 1.1][v];
+  const arc = kind.arc?.map(([f, right], i) => i === 1 ? [f + (f > 10 ? [0, 7, -5, 3][v] : 0), right] : [f, right * [1, 1.02, 0.94, 0.98][v]]);
+  p.move = { ...kind, arc, deep: kind.deep * deepBy, roll: kind.roll * rollBy, name, t: 0, from, to, far, x: x / size, z: z / size, side: (x * rx + z * rz) * to / size * far, soft, vx: p.vx, vz: p.vz, start: [bx * s + bz * c, (p.y - ball.y) / k, bz * s - bx * c] };
   if (p.sinceMove < 0.25) grindUp('Handles for Days');
   p.emote = 0; p.hang = 0;
   beep(300, 0.05, 'triangle');
@@ -1014,6 +1088,7 @@ function stepMove(dt) {
   const p = player, m = p.move, [mx, mz, hard] = steer();
   m.t += dt / m.time;
   if (m.spin) p.yaw -= m.from * Math.PI * 2 * dt / m.time;      // the ball-side shoulder goes back
+  if (m.half) p.yaw -= m.from * 1.5 * (Math.sin(Math.min(1, m.t) * Math.PI) - Math.sin(Math.min(1, Math.max(0, m.t - dt / m.time)) * Math.PI));      // turns his back, then comes right back
   const t = Math.min(1, m.t), dash = m.far * 6 * t * (1 - t) / m.time, keep = (1 - t) ** 3, go = hard > 0.05 ? ease((t - 0.6) / 0.4) * runSpeed() * 0.9 : 0;
   p.vx = m.x * dash + m.vx * keep + mx * go; p.vz = m.z * dash + m.vz * keep + mz * go;
   if (!m.bounced && t > 0.46 && !m.stay && !m.spin) { m.bounced = true; beep(95, 0.05, 'triangle'); }
@@ -1040,8 +1115,8 @@ function bodyFlow() {
   const p = player, m = p.move;
   if (!m) {
     if (!(p.hang > 0) || !ball.held) return null;
-    const d = p.hangSide, feet = e => [e === d ? 5 : -5, 0, e * 23];       // stands out wide and lets the ball ride
-    return [-0.07 * d, 0.26, 13, 0.14 * d, ...feet(1), ...feet(-1)];
+    const d = p.hangSide, feet = e => [e === d ? 7 : -7, 0, e * 24];       // stands out wide and lets the ball ride
+    return [-0.09 * d, 0.42, 18, 0.16 * d, ...feet(1), ...feet(-1)];
   }
   const t = clamp(m.t, 0, 1), d = m.to, gone = ease(t) * m.side, w = Math.sin(t * Math.PI), low = ease(t / 0.4) * (1 - 0.55 * ease((t - 0.55) / 0.45));
   // each foot is planted while the body slides past it, then swings to its next spot
@@ -1049,7 +1124,7 @@ function bodyFlow() {
   const lead = walk([[0, 0, 14], [0.06, 0.28, m.side * 0.3 + 20], [0.52, 0.76, m.side + 21]]), trail = walk([[0, 0, -15], [0.28, 0.52, m.side * 0.7 - 9], [0.77, 0.97, m.side - 21]]);
   const f = (m.split || 5) * w, foot = e => e === d ? [f, lead[0], lead[1] * d] : [-f, trail[0], trail[1] * d];
   const load = t < 0.18 ? -0.35 * Math.sin(t / 0.18 * Math.PI) : 0, k = 0.45 + 0.55 * Math.min(1, m.soft), fake = m.inward ? -Math.sin(t * Math.PI * 1.9) : 1;
-  return [m.roll * d * (Math.sin(Math.min(1, t / 0.9) * Math.PI) + load) * k * fake, 0.2 + m.dip * low * k * 0.8, 7 + m.deep * low * k, (0.5 * w - 0.2) * d * (m.spin ? 0 : m.stay ? 0.4 : 1) * fake, ...foot(1), ...foot(-1)];
+  return [m.roll * d * (Math.sin(Math.min(1, t / 0.9) * Math.PI) + load) * k * fake, 0.32 + m.dip * low * k * 0.7, 11 + m.deep * low * k * 0.9, (0.5 * w - 0.2) * d * (m.spin ? 0 : m.stay ? 0.4 : 1) * fake, ...foot(1), ...foot(-1)];
 }
 function stepFlow(dt) {
   const p = player, want = p.y >= FLOOR && !p.charging && !p.dunk && !p.step && !p.emote ? bodyFlow() : null, speed = Math.hypot(p.vx, p.vz);
@@ -1182,8 +1257,9 @@ function flickMove(x, y, sweep, hand = handOnScreen()) {                // right
 }
 function sizeUp() {                              // a little combo
   if (player.move || player.queue.length) return;
-  dribbleMove('Crossover', false, 0.35);
-  if (player.move) player.queue = [['Between the Legs', false, 0.35], ['Hesitation', false, 0.35]];
+  const set = SIZE_UPS[showing() ? 'Basic' : equipped('sizeup')];
+  dribbleMove(set[0][0], false, set[0][1]);
+  if (player.move) player.queue = set.slice(1).map(([n, k]) => [n, false, k]);
 }
 function rightStick(x, y, dt) {
   const size = Math.hypot(x, y), a = Math.atan2(y, x), f = flick;
@@ -1605,7 +1681,7 @@ function buildFloor() {
 
 // ---- The Animations screen plays the highlighted clip on the real court
 const demo = { t: 0, clip: '', keys: {}, go: null, did: 0 };
-const DEMO = { jumper: 2, dribble: 6, move: 1.7, stepback: 1.5, dunk: 2.2, landing: 4 };
+const DEMO = { jumper: 2, dribble: 6, move: 3.2, sizeup: 3.2, stepback: 1.5, dunk: 2.2, landing: 4 };
 const demoRow = () => tryOn()?.key || 'dribble';
 function runDemo(dt) {
   const kind = demoRow(), clip = [kind, tryOn().name].join(), saved = landing;
@@ -1620,6 +1696,7 @@ function runDemo(dt) {
   landing = kind === 'landing' ? tryOn().name : 'none';
   if (kind === 'jumper' || kind === 'landing') { once(0, t > 0.5, startShot); once(1, p.charging && meterValue() >= PERFECT, shoot); }
   else if (kind === 'move') once(0, t > 0.6, dribbleMove);
+  else if (kind === 'sizeup') once(0, t > 0.6, sizeUp);
   else if (kind === 'stepback') once(0, t > 0.5, stepBack);
   else if (kind === 'dunk') { demo.go = t > 0.2 && p.y >= FLOOR && !demo.did ? [1, 0] : null; once(0, p.x > 700, () => { p.vy = -jumpSpeed(); }); once(1, p.y < FLOOR - 60, startDunk); }
   step(dt);
@@ -1847,7 +1924,7 @@ function clipNow() {
   const p = player, m = MY_DRIBBLE, n = m.frames.length, t = (p.beat / Math.PI * n - 0.5) % n, u = (t + n) % n, i = Math.floor(u), a = m.frames[i % n], b = m.frames[(i + 1) % n];
   const e = p.clipHand, long = armLength(), v = a.map((q, k) => q + (b[k] - q) * (u - i)), at = (k, g) => [v[k] * g, v[k + 1] * g, v[k + 2] * g * e];
   const chest = side => [Math.sin(m.lean) * 41, m.hip + Math.cos(m.lean) * 41, side * 16 * girth() * bodyType().chest], top = chest(e);
-  return { e, hand: V.add(top, at(0, long)), elbow: at(3, 1), fingers: at(6, 1), other: V.add(chest(-e), at(12, long)),
+  return { e, hand: V.add(top, V.add(at(0, long), [0, 5.5, 0])), elbow: at(3, 1), fingers: at(6, 1), other: V.add(chest(-e), [17 + v[12], -29 + (v[13] + 50) * 3, (v[14] + 20) * e - 9 * e]),      // the free arm guards the ball
     ball: [top[0] + v[9] * long, v[10] + (long - 1) * v[1] * clamp((v[10] - 40) / 20, 0, 1), top[2] + v[11] * long * e] };
 }
 function stepClip(dt) {                          // standing still plays it in full, running fades it out
@@ -1874,7 +1951,7 @@ function holdBall() {
       if (p.crossing) p.hand *= -1;
       p.bounce = n; p.crossing = d.cross > 0 && n % d.cross === 0 && Math.hypot(p.vx, p.vz) < 60 && !p.move;
     }
-    const hand = dribbleHand(), wide = side ? 9 : 25 + room, ahead = (side ? 29 : 15) + room;
+    const hand = dribbleHand(), still = 1 - Math.min(1, Math.hypot(p.vx, p.vz) / 120), wide = side ? 9 : 25 + room + Math.max(0, d.st.apart - 15) * 0.9 * still, ahead = (side ? 29 : 15 + d.st.lean * 16 * still) + room;
     const run = Math.min(1, Math.hypot(p.vx, p.vz) / 250) * 12;                                    // running pushes it out ahead
     if (p.move) put(...moveBall(p.move));
     else put(ahead + run + (p.crossing ? Math.sin(u * Math.PI) * 6 : 0), BALL_R + d.high * Math.abs(Math.cos(p.beat)), hand * wide * (p.crossing ? Math.cos(u * Math.PI) : 1));
@@ -2057,6 +2134,7 @@ const PANTS = {                                  // long ones have legs to the a
   'Top Dog Shorts': { color: '#7a1022', trim: ['#ffd24a', '#111114'] }, 'Gold Rush Shorts': { color: '#d9a01e', trim: ['#4a2a08', '#4a2a08'] },
   'Just Don Shorts': { color: '#d3121f', trim: ['#ffffff', '#111111'] }, 'Godz Pants': { color: '#fbf8ef', long: true, trim: ['#b8860b', '#ffd24a'] },
 };
+Object.assign(SHIRTS, RACK.shirt); Object.assign(PANTS, RACK.pants);
 const SHOES = {                                  // [upper, sole, laces]
   'White Sneakers': ['#f3f5f9', '#c3cad6', '#aeb6c4'], 'Red & White': ['#f3f5f9', '#c8142a', '#c8142a'], 'Royal Blue': ['#1d49c9', '#f3f5f9', '#f3f5f9'], 'All Black': ['#141416', '#0a0a0b', '#33333a'],
   Volt: ['#c6f31d', '#141416', '#141416'], 'Black & Red': ['#0c0c0e', '#e01c30', '#e01c30'], 'Combat Boots': ['#6b4a2a', '#1d150d', '#d8c08a'], '90s Runners': ['#12a5a0', '#ff3fa4', '#ffee58'],
@@ -2311,14 +2389,22 @@ function pose3() {
     pose.fist = { 1: 0.05, '-1': 0.05 };
   } else if (ball.held) {                         // dribble: a hand follows the ball on its side of the body
     const b = inHand, d = dribbling(), still = 1 - moving * 0.6, wideOut = p.move || p.hang > 0, top = (wideOut ? 80 : BALL_R + d.high) + 14, busy = d.cross > 0 || wideOut;
-    pose.lean += d.lean * still;
-    if (!moving && d.cross) for (const e of [1, -1]) pose.feet[e].p = [e * 3, 0, e * 11 * wide];
     for (const e of [1, -1]) {
       const near2 = b[2] * e;
       if (p.move && p.move.stay || p.hang > 0 ? e === near : near2 > 3 || (Math.abs(near2) <= 3 && e === near)) {
         pose.hands[e] = [b[0] - 2, clamp(b[1] + 15, wideOut ? 56 : top - 13, wideOut ? 122 : top + 8), b[2] + (wideOut ? e * 3 : 0)]; pose.elbows[e] = [-1, -0.1, e * 0.8]; pose.fist[e] = 0.1; pose.palm = e;
-      } else if (wideOut) { pose.hands[e] = [p.move && p.move.name === 'Behind the Back' ? -4 : 12, 88, e * 40 * wide]; pose.elbows[e] = [-0.8, 0.1, e * 0.8]; pose.fist[e] = 0.15; }      // off arm out for balance
+      } else if (wideOut) { const [f, h, out] = p.move?.off || (p.move && p.move.name === 'Behind the Back' ? [-4, 88, 40] : [18, 82, 41]); pose.hands[e] = [f, h, e * out * wide]; pose.elbows[e] = [-0.8, 0.1, e * 0.8]; pose.fist[e] = 0.15; }      // off arm out for balance
       else if (busy && still > 0.6) { pose.hands[e] = [p.move && p.move.via < 0 ? -6 : 18, top - 8, e * 23 * wide]; pose.elbows[e] = [-0.8, -0.2, e * 0.8]; pose.fist[e] = 0.15; }
+    }
+    if (!wideOut && !air) {                        // low and wide, one foot ahead, chest over the knees, off arm up as a guard
+      const g = d.st, w = 1 - moving * 0.45, set = 1 - moving, e = near, beat = Math.sin(p.beat * 2) * 1.4;
+      pose.hip[1] -= (g.drop + beat) * w; pose.hip[0] -= g.lean * 9 * w; pose.lean += g.lean * w; pose.nod = pose.lean * 0.3;
+      pose.roll = (pose.roll || 0) - g.rock * e * (0.5 + 0.5 * Math.cos(p.beat)) * w; pose.twist = (pose.twist || 0) + 0.13 * e * set;
+      for (const q of [1, -1]) {
+        const foot = pose.feet[q]; foot.p = V.mix(foot.p, [q === e ? -g.ahead : g.ahead, 0, q * g.apart * (0.5 + wide / 2)], set);
+        foot.turn = q * 0.38 * set; foot.knee = V.mix([1, 0.1, q * 0.16], [1, 0.1, q * 0.5], set);
+      }
+      const free = -e; if (Math.abs(b[2]) > 6 || !d.cross) { pose.hands[free] = V.mix(pose.hands[free], [g.off[0] + g.lean * 14, g.off[1], free * g.off[2] * wide], w); pose.elbows[free] = [-0.8, 0.05, free * 0.9]; pose.fist[free] = 0.2; }
     }
     if (p.clip > 0) {
       const m = clipNow(), e = m.e, w = p.clip, base = V.mul([0.85, -0.45, 0], 1);
@@ -2338,7 +2424,7 @@ function pose3() {
   }
   if (p.clip > 0 && !p.act && !air && !spin && ball.held) {          // your own dribble: low, wide stance
     const m = MY_DRIBBLE, w = p.clip, e = p.clipHand;
-    pose.nod = (pose.nod ?? pose.lean) * (1 - w) - m.nod * w;
+    pose.nod = (pose.nod ?? pose.lean) * (1 - w) - m.nod * w; pose.roll = (pose.roll || 0) * (1 - w); pose.twist = (pose.twist || 0) * (1 - w); pose.hip[0] *= 1 - w;
     pose.hip[1] += (m.hip - pose.hip[1]) * w; pose.lean += (m.lean - pose.lean) * w;
     for (const side of [1, -1]) {
       const to = m.feet[side * e], foot = pose.feet[side];
@@ -2792,7 +2878,7 @@ function sculpt(cell, only = 99) {               // only: how many new pieces to
   let owed = false;
   const { wide, deep, thick, long, arms, legs, S } = F, parts = [], long0 = long;
   const shirt = SHIRTS[cfg.shirt], worn = cfg.shirt !== 'None', art = artInk(), skinTint = mat(skinTone(), 0.3, 0.3), plain = inked() ? INK3 : skinTint, paper = mat('#ffffff', 0.3, 0.3);
-  const godz = cfg.pants === 'Godz Pants', don = cfg.pants === 'Just Don Shorts', pants = PANTS[cfg.pants], longs = pants.long && !godz;
+  const godz = cfg.pants === 'Godz Pants', don = cfg.pants === 'Just Don Shorts', pants = PANTS[cfg.pants], longs = pants.long;
   const place = (f, h, r) => {                   // where a point is on the body
     const o = Math.abs(r), [ad, ax] = B.armAt(h, o), [ld, lx] = B.legAt(h, o), dT = B.trunk(f, h, o);
     const am = h > 8 || ad > 20 ? gently(0.5 + (dT - B.armD(f, h, o)) / 9) * gently((o - S + 9) / 5) : 0;
@@ -2852,7 +2938,7 @@ function sculpt(cell, only = 99) {               // only: how many new pieces to
   const reach = [S + (long * 60 + 9) * ARM0[1] + 4, 41 - (long * 58) * ARM0[0] - 6], bottom = -1 - 72 * LEG0[0];
 
   // skin that shows
-  const sleeve = shirt?.sleeve || 0, sleeveEnd = sleeve === 1 ? 52.5 : sleeve * UPPER, legFrom = godz ? 58 : longs ? 63 : 21, dark2 = mat(shade(skinTone(), 0.66), 0.3, 0.3), chestDot = (f, h, r) => f > 0 ? Math.hypot(r / wide - 8.5, h - 32.3) - 0.95 : 5;
+  const sleeve = shirt?.sleeve || 0, sleeveEnd = sleeve === 1 ? 52.5 : sleeve * UPPER, legFrom = godz ? 55 : longs ? 63 : 21, dark2 = mat(shade(skinTone(), 0.66), 0.3, 0.3), chestDot = (f, h, r) => f > 0 ? Math.hypot(r / wide - 8.5, h - 32.3) - 0.95 : 5;
   const skinUV = (p, kind) => {
     if (kind === 1) return inkUV(INK_ARM)(clamp((p.ad + 5) / 63, 0, 1), Math.acos(clamp(p.f / (Math.hypot(p.f, p.ax) || 1), -1, 1)) / 6.2832);
     if (kind === 2) return inkUV(INK_BODY)(clamp((p.h + 5) / 53.5, 0, 1), Math.acos(clamp(p.r / (15.5 * wide * F.shape(p.h)), -1, 1)) / 6.2832);
@@ -2877,7 +2963,7 @@ function sculpt(cell, only = 99) {               // only: how many new pieces to
   const wave = (f, h, r) => Math.sin(h * 0.55 + f * 0.34 + r * 0.2 + Math.sin(r * 0.3) * 1.4);
   const hang = (c, from, step, room) => { for (let i = 0; i <= c.last; i++) for (let k = 0; k < 4; k++) c.out[i * 4 + k] += room; const i0 = clamp(Math.round((from - c.from) * PER), 0, c.last), go = step < 0 ? -1 : 1; for (let i = i0 + go; i >= 0 && i <= c.last; i += go) for (let k = 0; k < 4; k++) c.out[i * 4 + k] = Math.max(c.out[i * 4 + k], c.out[(i - go) * 4 + k] - Math.abs(step) / PER); return c; };
   if (worn) {
-    const camo = shirt.camo, base = camo ? mat('#ffffff', 0.1) : mat(shirt.color, shirt.gloss || 0.1), edge = mat(shirt.cuff || shade(shirt.color, 0.72), 0.1), loose = sleeve === 1, room = loose ? 1.7 : sleeve ? 1.1 : 0.8;
+    const camo = shirt.camo, tile = shirt.tile, base = camo || tile ? mat('#ffffff', 0.1) : mat(shirt.color, shirt.gloss || 0.1), edge = tile ? { m: base, kind: 2 } : mat(shirt.cuff || shade(shirt.color, 0.72), 0.1), extra = { m: base, kind: 3 }, block = tile && shirt.look === 'Block', split = tile && shirt.look === 'Split', loose = sleeve === 1 && !shirt.slim, room = loose ? 1.7 : sleeve ? 1.1 : 0.8;
     const body = hang(column(TORSO, -14, 64, F.sizes), 33, -(loose ? 0.1 : sleeve ? 0.13 : 0.16), room), arm = column(ARM, 0, 60, s => { for (let i = 0; i < 4; i++) s[i] *= arms; });
     if (loose) hang(arm, 9, 0.055, 1.3); else hang(arm, 6, 0.05, 1.2);
     const cuff = loose ? 49.5 : sleeveEnd - 1.1, tight = d => loose ? gently((d - 46) / 5) * 2.1 : 0, hem = sleeve ? -7 : 2;
@@ -2891,47 +2977,54 @@ function sculpt(cell, only = 99) {               // only: how many new pieces to
       const low = gently((26 - h) / 20), pit = Math.exp(-(((r - S + 1) / 6) ** 2) - ((h - 32) / 8) ** 2), elbow = ad > 8 ? Math.exp(-(((ad - 29) / 9) ** 2)) + (loose ? Math.exp(-(((ad - 45) / 5) ** 2)) : 0) : 0;
       return d - (0.03 + low * 0.1) * wave(f, h, r) * (sleeve ? 1 : 0.6) - pit * 0.3 * Math.sin(r * 0.62 - h * 0.7) - elbow * 0.26 * Math.sin(ad * 1.25 + f * 0.6 + Math.sin(f * 0.8));
     };
-    const hole = sleeve ? 7.5 : 9.2, strap = (f, h, r) => r / (0.4 + wide * 0.6) - (12.6 + Math.max(0, 33 - h) * 0.75), marks = shirt.band ? [H(shirt.band[1]), H(shirt.band[2])] : [];
-    const cuts = [(f, h, r) => h > 36 ? ring(f, r) - hole : 5, (f, h, r) => h > 36 ? ring(f, r) - hole - 1 : 5, H(hem), H(hem + (loose ? 4 : 0.9)), ...marks, ...(sleeve ? [A(sleeveEnd), A(cuff)] : [strap, (f, h, r) => strap(f, h, r) + 0.9])];
+    const hole = sleeve ? 7.5 : 9.2, strap = (f, h, r) => r / (0.4 + wide * 0.6) - (12.6 + Math.max(0, 33 - h) * 0.75), marks = block ? [H(20), H(23), H(35)] : shirt.band ? [H(shirt.band[1]), H(shirt.band[2])] : [];
+    const cuts = [(f, h, r) => h > 36 ? ring(f, r) - hole : 5, (f, h, r) => h > 36 ? ring(f, r) - hole - 1 : 5, H(hem), H(hem + (loose ? 4 : 0.9)), ...marks, ...(sleeve ? [A(sleeveEnd), A(cuff)] : [strap, (f, h, r) => strap(f, h, r) + 0.9]), ...(shirt.zip ? [(f, h, r) => f > 0 ? r - 0.75 : 5] : [])];
     const keep = p => !(p.h > 36 && ring(p.f, p.r) < hole) && p.h > hem && !(sleeve ? p.am > 0.4 && p.ad > sleeveEnd : strap(p.f, p.h, p.o) > 0) || (p.am > 0.4 && sleeve && p.ad < sleeveEnd);
     const camoAt = p => p.am > 0.6 ? camoUV(1, 2)(p.ad / 56, Math.atan2(p.f, p.ax) / 6.2832 + 0.5) : camoUV(2, 2)((p.h + 10) / 58, Math.atan2(p.f, p.r) / 6.2832 + 0.5);
     const box3 = [[-19 * deep * F.type.chest - 2, sleeve ? Math.min(hem, 41 - sleeveEnd * long * ARM0[0] - 9) : hem - 3, 0], [19 * deep * F.type.chest + 2, 56, sleeve ? S + sleeveEnd * long * ARM0[1] + 12 : S + 8]];
     hanging = !!sleeve;
-    add('shirt' + cfg.shirt, cloth, ...box3, cuts, p => {
+    add('shirt' + (tile ? [shirt.cut, block, split].join('~') : cfg.shirt), cloth, ...box3, cuts, p => {
       if (!keep(p)) return null;
       if ((p.h > 36 && ring(p.f, p.r) < hole + 1) || (sleeve ? p.am > 0.4 && p.ad > cuff : strap(p.f, p.h, p.o) > -0.9) || (loose && p.h < hem + 4 && p.am < 0.3)) return edge;
+      if (shirt.zip && p.f > 0 && p.o < 0.75 && p.am < 0.3) return extra;
+      if (block && p.am < 0.35 && p.h >= 20 && p.h < 35) return p.h < 23 ? extra : edge;
+      if (split && p.side > 0) return edge;
       return shirt.band && p.am < 0.35 && p.h >= shirt.band[1] && p.h < shirt.band[2] ? mat(shirt.band[0], 0.12) : base;
-    }, camo ? camoAt : null);
+    }, camo ? camoAt : tile ? (p, kind) => kind ? swatchUV('shirt', kind) : p.am > 0.6 ? clothUV('shirt', 1, 2)(p.ad / 56, Math.atan2(p.f, p.ax) / 6.2832 + 0.5) : clothUV('shirt', 2, shirt.look === 'Fade' || shirt.look === 'Flame' ? 1 : 2)((52 - p.h) / 60, Math.atan2(p.f, p.r) / 6.2832 + 0.5) : null);
     if (shirt.print) {                           // the number, front and back
       const w = 7.4, lowH = 20, high = 34;
-      for (const way of [1, -1]) add('print' + cfg.shirt + way, cloth, [way > 0 ? 0 : box3[0][0], 16, 0], [way > 0 ? box3[1][0] : 0, 38, 10], [(f, h, r) => r - w, H(lowH), H(high)], p => p.o < w && p.h > lowH && p.h < high && p.f * way > 3 ? mat('#ffffff', 0.1) : null, p => [0.5625 + 0.125 * (0.5 - way * p.r / w / 2), 0.13 + 0.115 * (1 - (p.h - lowH) / (high - lowH))], 0.28);
+      for (const way of [1, -1]) add('print' + (tile ? shirt.cut : cfg.shirt) + way, cloth, [way > 0 ? 0 : box3[0][0], 16, 0], [way > 0 ? box3[1][0] : 0, 38, 10], [(f, h, r) => r - w, H(lowH), H(high)], p => p.o < w && p.h > lowH && p.h < high && p.f * way > 3 ? mat('#ffffff', 0.1) : null, p => [0.5625 + 0.125 * (0.5 - way * p.r / w / 2), 0.13 + 0.115 * (1 - (p.h - lowH) / (high - lowH))], 0.28);
     }
   }
 
   hanging = false;
 
   // shorts, sweatpants and jeans
-  if (!godz) {
-    const cloth = don ? mat('#d0101e', 0.14) : pants.camo ? mat('#ffffff', 0.1) : mat(pants.color, 0.12), hem3 = mat(pants.trim[0], 0.12), waist3 = mat(pants.trim[1], 0.15), white = mat('#ffffff', 0.1), black = mat('#0a0a0b', 0.12), jean = pants.jean;
-    const end = longs ? (jean ? 69.5 : 68) : 28.5, cuff = longs ? (jean ? 68.6 : 64) : 26.8, leg = column(LEG, 0, 74, s => { for (let i = 0; i < 4; i++) s[i] *= legs; });
-    if (longs) hang(leg, 8, jean ? 0.055 : 0.07, jean ? 0.8 : 1.3); else { hang(leg, 8, 0, 1.2); for (let i = 0; i <= leg.last; i++) for (let k = 0; k < 4; k++) leg.out[i * 4 + k] += Math.min(1.7, i / PER * 0.07) * (k === 1 ? 0.5 : 1); }
+  {
+    const satin = mat('#c08d2c', 0.5, 1), satinEdge = mat('#8f6518', 0.5, 1), tile = pants.tile, plainWhite = mat('#ffffff', 0.1), second = { m: plainWhite, kind: 2 }, third = { m: plainWhite, kind: 3 }, block = tile && pants.look === 'Block', split = tile && pants.look === 'Split', panel = tile && pants.look === 'Graphic', cloth = tile ? plainWhite : godz ? mat('#f7f2ea', 0.16) : don ? mat('#d0101e', 0.14) : pants.camo ? mat('#ffffff', 0.1) : mat(pants.color, 0.12), hem3 = tile ? second : mat(godz ? '#e4dac8' : pants.trim[0], 0.12), waist3 = tile ? second : mat(pants.trim[1], 0.15), white = mat('#ffffff', 0.1), black = mat('#0a0a0b', 0.12), jean = pants.jean;
+    const end = godz ? 60 : longs ? (jean ? 69.5 : 68) : 28.5, cuff = godz ? 55.5 : longs ? (jean ? 68.6 : 64) : 26.8, leg = column(LEG, 0, 74, s => { for (let i = 0; i < 4; i++) s[i] *= legs; });
+    if (longs) hang(leg, 8, godz ? 0.03 : jean ? 0.055 : 0.07, godz ? 1.9 : jean ? 0.8 : 1.3); else { hang(leg, 8, 0, 1.2); for (let i = 0; i <= leg.last; i++) for (let k = 0; k < 4; k++) leg.out[i * 4 + k] += Math.min(1.7, i / PER * 0.07) * (k === 1 ? 0.5 : 1); }
     const seat = column(TORSO, -14, 64, F.sizes); for (let i = 0; i < seat.out.length; i++) seat.out[i] += 0.55 + 0.75 * gently(((i >> 2) / PER - 13) / 4);
     const shape = (f, h, r) => {
-      const [ld, lx] = B.legAt(h, r); let d = melt(slice(seat, h, r, f - B.mid(h), 7), slice(leg, ld, lx, f, 9) + (longs && !jean ? gently((ld - 61) / 4) * 2.2 * (1 - gently((ld - 66) / 3) * 0.2) : 0), 4.5);
+      const [ld, lx] = B.legAt(h, r); let d = melt(slice(seat, h, r, f - B.mid(h), 7), slice(leg, ld, lx, f, 9) + (longs && !jean ? gently((ld - (godz ? 53 : 61)) / 4) * (godz ? 2.6 : 2.2) * (1 - gently((ld - (godz ? 58 : 66)) / 3) * 0.2) : 0), 4.5);
       if (h < 8) d = melt(d, egg(f + 4.1 * deep, h + 6.5, r / wide - 5.8, 6.1 * deep + 0.9, 8, 7), 4);
       if (d > 2.5) return d;
-      const a = Math.atan2(f, lx), knee = Math.exp(-(((ld - 37) / 7) ** 2)), low = longs ? Math.exp(-(((ld - 60) / 6) ** 2)) : 0, crotch = Math.exp(-(((h + 9) / 5) ** 2) - (r / 9) ** 2) * (f > 0 ? 1 : 0.15);
-      return d - 0.22 * Math.sin(a * 3 + ld * 0.16) * gently((ld - 6) / 8) - (longs ? knee * 0.16 * Math.sin(ld * 0.95 + a * 1.9 + Math.sin(a * 3)) + low * (jean ? 0.2 : 0.26) * Math.sin(ld * 1.2 + Math.sin(a * 2) * 1.6) : 0.3 * gently((ld - 10) / 12) * Math.sin(a * 5 + 0.7)) - crotch * 0.45 * Math.sin(r * 0.95 + h * 1.05);
+      const a = Math.atan2(f, lx), knee = Math.exp(-(((ld - 37) / 7) ** 2)), low = longs ? Math.exp(-(((ld - (godz ? 52 : 60)) / 6) ** 2)) : 0, crotch = Math.exp(-(((h + 9) / 5) ** 2) - (r / 9) ** 2) * (f > 0 ? 1 : 0.15);
+      return d - (godz ? 0.34 * Math.sin(a * 6 + ld * 0.035) : 0.22 * Math.sin(a * 3 + ld * 0.16)) * gently((ld - 6) / 8) - (longs ? knee * 0.16 * Math.sin(ld * 0.95 + a * 1.9 + Math.sin(a * 3)) + low * (jean ? 0.2 : 0.26) * Math.sin(ld * 1.2 + Math.sin(a * 2) * 1.6) : 0.3 * gently((ld - 10) / 12) * Math.sin(a * 5 + 0.7)) - crotch * 0.45 * Math.sin(r * 0.95 + h * 1.05);
     };
-    const levels = don ? [21, 21.9, 23.2, 24.1, 25.4, 26.3] : [], bands = [3, 4.4, 6, 7.6], rows = pants.stripe ? [(f, h, r) => f - 1.3, (f, h, r) => f + 1.3] : [];
-    add(['pants', cfg.pants, !!sleeve].join(), shape, [-19 * deep, -1 - (end + 3) * LEG0[0] - 3, 0], [19 * deep, 11, longs ? 38 : 30], [L(end), L(cuff), ...levels.map(L), ...(sleeve ? [H(-4)] : bands.map(H)), ...rows], p => {
+    const cutAt = longs ? 30 : 15, levels = don ? [21, 21.9, 23.2, 24.1, 25.4, 26.3] : block ? [cutAt, cutAt + 2] : [], bands = godz ? [2, 2.6, 7, 7.6] : [3, 4.4, 6, 7.6], rows = [...(pants.stripe ? [(f, h, r) => f - 1.3, (f, h, r) => f + 1.3] : []), ...(panel ? [(f, h, r) => f - 3.6, (f, h, r) => f + 3.6] : [])];
+    add(['pants', tile ? [pants.cut === 'Cargos' ? 'Sweatpants' : pants.cut, block, split, panel].join('~') : cfg.pants, !!sleeve].join(), shape, [-19 * deep, -1 - (end + 3) * LEG0[0] - 3, 0], [19 * deep, 11, longs ? 38 : 30], [L(end), L(cuff), ...levels.map(L), ...(sleeve ? [H(-4)] : bands.map(H)), ...rows], p => {
       if (p.h > (sleeve ? -4 : 7.6) || (p.h < -5 && p.ld > end)) return null;
+      if (godz && p.h > 2) return p.h < 2.6 || p.h > 7 ? satinEdge : satin;      // the gold band
       if (p.h > 3) return don ? (p.h > 6 || p.h < 4.4 ? white : black) : longs || p.h > 6 || p.h < 4.4 ? waist3 : cloth;
       if (don && p.h < -8) { for (const [from, to, m] of [[21, 21.9, black], [21.9, 23.2, white], [24.1, 25.4, white], [25.4, 28.5, black]]) if (p.ld > from && p.ld < to) return m; return cloth; }
       if (p.h < -8 && p.ld > cuff) return hem3;
-      if (pants.stripe && Math.abs(p.f) < 1.3 && p.lx > 0 && p.o > 8) return mat(pants.stripe, 0.2);
+      if (pants.stripe && Math.abs(p.f) < 1.3 && p.lx > 0 && p.o > 8) return tile ? third : mat(pants.stripe, 0.2);
+      if (panel && Math.abs(p.f) < 3.6 && p.lx > 0 && p.o > 8) return second;
+      if (block && p.h < -8 && p.ld > cutAt) return p.ld < cutAt + 2 ? third : second;
+      if (split && p.side > 0) return second;
       return cloth;
-    }, pants.camo ? p => p.h > -6 ? camoUV(2, 1)((p.h + 14) / 22, Math.atan2(p.f, p.r) / 6.2832 + 0.5) : camoUV(1, 4)(p.ld / 70, Math.atan2(p.f, p.lx) / 6.2832 + 0.5) : null);
+    }, pants.camo ? p => p.h > -6 ? camoUV(2, 1)((p.h + 14) / 22, Math.atan2(p.f, p.r) / 6.2832 + 0.5) : camoUV(1, 4)(p.ld / 70, Math.atan2(p.f, p.lx) / 6.2832 + 0.5) : tile ? (p, kind) => kind ? swatchUV('pants', kind) : p.h > -6 ? clothUV('pants', 2, 1)((10 - p.h) / 26, Math.atan2(p.f, p.r) / 6.2832 + 0.5) : clothUV('pants', 1, longs && pants.look !== 'Fade' && pants.look !== 'Flame' ? 3 : 1)((p.ld + 4) / (longs ? 74 : 34), Math.atan2(p.f, p.lx) / 6.2832 + 0.5) : null);
     if (don) add('just don', shape, [0, -22, 0], [19 * deep, 0, 16], [H(-8), H(-14.4), (f, h, r) => r - 12.4], p => p.f > 2 && p.h < -8 && p.h > -14.4 && p.o < 12.4 ? white : null, p => [0.5 + (0.02 + (0.5 - p.r / 24.8) * 0.96) / 4, (0.02 + (1 - (p.h + 14.4) / 6.4) * 0.44) / 4], 0.3);
   }
   return { parts, F, owed };
@@ -3001,7 +3094,7 @@ function buildBody() {
   if (shirt?.hood) {                               // hood lying on the back, and a thick collar
     tube(smooth([-1, -0.6, 0, 0.6, 1].map(q => ({ p: torso(-6.5 - 3.4 * (1 - q * q), 46.5 - 3 * (1 - q * q), q * 10), a: 2.6 + 1.9 * (1 - q * q), b: 3 + 2.6 * (1 - q * q), m: cloth0 })), 4), 14, [0, 1, 0]);
     tube([N(44, 6, -1.6), N(47, 7.2, -1.4), N(49.6, 7.2, -0.7), N(50.6, 6.7, -0.4), N(50.6, 5.7, -0.4)].map(q => ({ ...q, m: cloth0 })), 20, right, null, false);
-  } else if (shirt?.sleeve === 1) tube([N(43, 7.6, 0.2), N(47, 7.6, 0), N(51, 7, 0.3), N(51.4, 6, 0.3)].map(q => ({ ...q, m: mat(shirt.cuff, 0.12) })), 20, right, null, false);
+  } else if (shirt?.sleeve === 1 && !shirt.slim) tube([N(43, 7.6, 0.2), N(47, 7.6, 0), N(51, 7, 0.3), N(51.4, 6, 0.3)].map(q => ({ ...q, m: mat(shirt.cuff, 0.12) })), 20, right, null, false);
 
   // arms
   for (const side of [1, -1]) {
@@ -3055,17 +3148,7 @@ function buildBody() {
     const sock = { Gold: GOLD, Black: mat('#111114', 0.55), White: mat('#f2f4f8', 0.35) }[tint];
     if (socks) tube([L(C(0.94), 4.1, 4.3, sock), L(V.add(A, [0, -2.6, 0]), 3.7, 3.9, sock)], 14, right, null, false);
     if (longs) {
-      if (pants.camo) for (const q of [0.45, 0.62]) tube([-1, 1].map(e => ({ p: V.add(T(q), V.add(V.mul(right, side * 10.2 * stout), [e * 3, 0, 0])), a: 1.3, b: 3, m: hem3 })), 8, right);      // cargo pockets
-    } else if (godz) {                                    // straight pleated legs that bunch at mid-calf over a smooth cuff, bare below
-      const pleat = (n, c, s) => {
-        const a = Math.atan2(s, c), h = n.h, bunch = Math.exp(-(((h - 58) / 6) ** 2));
-        return 0.42 * Math.sin(a * 6 + h * 0.035) * (0.45 + 0.55 * Math.cos(h * 0.07) ** 2) + bunch * 0.4 * Math.sin(a * 11 + 0.6) + 0.22 * Math.sin(h * 0.5 + a * 2) * bunch;
-      };
-      const drape = (t, d = -0.5) => V.add(C(t), [d, 0, 0]), cuff = mat('#ece5da', 0.12);
-      const G = (p, a, h) => ({ ...L(p, a, a * 1.05, cloth), h });
-      tube(smooth([G(T(0.02), 7.6, 0), G(T(0.22), 9.2, 9), G(T(0.6), 8.7, 24), G(V.add(T(0.86), [-0.6, 0, 0]), 8.3, 33), G(drape(0.14, -0.9), 8.2, 45), G(drape(0.34, -0.8), 8.3, 53), G(drape(0.46, -0.8), 7.6, 59), G(drape(0.52), 6.5, 63), G(drape(0.55), 5.6, 65)], 5), 36, right, pleat, false);
-      const seam = mat('#c9bfb0', 0.05);
-      tube([L(drape(0.519), 3.5, 3.7, seam), L(drape(0.52), 6.75, 7.05, seam), L(drape(0.527), 6.65, 6.95, cuff), L(drape(0.6), 6.1, 6.4, cuff), L(drape(0.67), 5.75, 6.05, cuff), L(drape(0.675), 4.2, 4.4, cuff)], 22, right, null, false);
+      if (pants.camo || pants.pockets) for (const q of [0.45, 0.62]) tube([-1, 1].map(e => ({ p: V.add(T(q), V.add(V.mul(right, side * 10.2 * stout), [e * 3, 0, 0])), a: 1.3, b: 3, m: hem3 })), 8, right);      // cargo pockets
     }
     // shoe: sole, upper and collar
     const gold = cfg.shoes === 'Gold Loafers', shiny = cfg.shoes === 'Gold Sneakers', boots = cfg.shoes === 'Combat Boots', kicks = SHOES[cfg.shoes];
@@ -3082,12 +3165,6 @@ function buildBody() {
       for (const e of [1, -1]) tube(smooth([[-3.2, 6.6, 3.5], [1.5, 4.6, 4], [6, 4.2, 4.25], [10.5, 5.4, 4.2]].map(([f, h, o], i) => ({ p: V.add(sole(f, h), V.mul(right, e * o)), a: 0.35, b: [0.4, 0.8, 0.8, 0.4][i], m: lace })), 3), 6, right);      // side stripe
       for (let i = 0; i < 4; i++) tube([-2.2, 0, 2.2].map(r => ({ p: V.add(sole(3 + i * 2.2, 9.2 - i * 0.85), [right[0] * r, r ? 0 : 0.5, right[2] * r]), a: 0.45, b: 0.45, m: lace })), 5, [0, 1, 0]);
     }
-  }
-  // seat and waistband
-  if (godz) tube(smooth([ring(-17, 5, 5, 0, cloth), ring(-13, 13.6, 9.6, 0, cloth), ring(-8.5, 16.6, 11.2, 0, cloth), ring(-3, 16.2, 11.2, 0, cloth), ring(2, 14.4, 10.2, 0, cloth)], 4), 40, right, null, false);
-  if (godz) {                                      // tall satin gold band sitting on the hips
-    const satin = mat('#c08d2c', 0.5, 1), edge = mat('#8f6518', 0.5, 1);
-    tube([[-2.4, 15.2, 10.6, edge], [-2.2, 16.1, 11.5, edge], [-1.6, 16.1, 11.5, satin], [2, 15.3, 11, satin], [5.4, 14.2, 10.2, satin], [6, 14, 10, edge], [6.2, 11, 7.4, edge]].map(([h, a, b, m]) => ring(h, a, b, 0, m)), 34, right, null, false);
   }
   if (cfg.neck === 'Gold Chain' || cfg.neck === 'Dog Tags') {
     const tags = cfg.neck === 'Dog Tags', m = tags ? mat('#c9d0da', 0.9, 1) : GOLD, deep = 0.5 + wide / 2, drop = tags ? 17 : 14, pad = jersey ? 1.6 : 0.6;
@@ -3171,10 +3248,46 @@ const INK_BODY = [522, 622, 250, 390], INK_ARM = [784, 474, 100, 538], CAMO = [5
 const inkUV = ([x, y, w, h]) => (along, around) => [(x + 4 + (w - 8) * (0.5 + 0.5 * Math.cos(around * Math.PI * 2))) / 1024, (y + 4 + (h - 8) * along) / 1024];
 const fold = v => Math.abs((v % 2 + 2) % 2 - 1);
 const camoUV = (across, down) => (along, around) => [(CAMO[0] + 4 + 120 * fold(around * across * 2)) / 1024, (CAMO[1] + 4 + 120 * fold(along * down)) / 1024];
+const TILES = { shirt: [892, 474], pants: [892, 608] };                                          // each 128 wide: the design on top, plain colors along the bottom
+const clothUV = (key, across, down) => (along, around) => [(TILES[key][0] + 4 + 120 * fold(around * across * 2)) / 1024, (TILES[key][1] + 3 + 98 * fold(along * down)) / 1024];
+const swatchUV = (key, kind) => [(TILES[key][0] + 20 + (kind - 1) * 42) / 1024, (TILES[key][1] + 117) / 1024];      // 2: second color, 3: third
+function paintCloth(a, key, { look, color, second, third }) {
+  let seed = 77 + LOOKS.indexOf(look) * 131; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, W2 = 128, H2 = 104, mid = mixHex(color, second, 0.5);
+  const poly = (c, pts) => { a.fillStyle = c; a.beginPath(); pts.forEach(([x, y]) => a.lineTo(x, y)); a.closePath(); a.fill(); }, dot = (c, x, y, r, r2 = r, q = 0) => { a.fillStyle = c; a.beginPath(); a.ellipse(x, y, r, r2, q, 0, 7); a.fill(); };
+  const bar = (c, x, y, w, h) => { a.fillStyle = c; a.fillRect(x, y, w, h); }, stroke = (c, w, pts) => { a.strokeStyle = c; a.lineWidth = w; a.beginPath(); pts.forEach(([x, y]) => a.lineTo(x, y)); a.stroke(); };
+  const blob = (c, x, y, r) => poly(c, Array.from({ length: 10 }, (_, k) => { const q = k / 10 * 6.283, d = r * (0.6 + rnd() * 0.7); return [x + Math.cos(q) * d * 1.3, y + Math.sin(q) * d]; })), many = (n, fn) => { for (let i = 0; i < n; i++) fn(rnd() * W2, rnd() * H2, i); };
+  a.save(); a.translate(...TILES[key]); a.beginPath(); a.rect(0, 0, 128, 128); a.clip(); bar(color, 0, 0, 128, 128);
+  a.save(); a.beginPath(); a.rect(0, 0, W2, H2); a.clip(); a.lineJoin = a.lineCap = 'round';
+  ({
+    Pinstripe() { for (let x = 8; x < W2; x += 16) bar(second, x, 0, 2.6, H2); },
+    Striped() { for (let y = 6; y < H2; y += 26) bar(second, 0, y, W2, 13); },
+    Checkered() { for (let y = 0, i = 0; y < H2; y += 17.4, i++) for (let x = (i % 2) * 16; x < W2; x += 32) bar(second, x, y, 16, 17.4); },
+    Camo() { many(16, (x, y) => blob(second, x, y, 13)); many(13, (x, y) => blob(mid, x, y, 11)); many(8, (x, y) => blob(shade(color, 0.55), x, y, 8)); },
+    'Digital Camo'() { const g = 6.5; many(150, (x, y, i) => { const X = Math.floor(x / g) * g, Y = Math.floor(y / g) * g; bar([second, mid, shade(color, 0.6)][i % 3], X, Y, g * (1 + Math.floor(rnd() * 3)), g); }); },
+    'Tie-Dye'() { for (let d = 130; d > 0; d -= 5) { a.strokeStyle = [color, second, mid, third][Math.floor(d / 11) % 4]; a.lineWidth = 6; a.beginPath(); for (let k = 0; k <= 60; k++) { const q = k / 60 * 6.283, e = d + Math.sin(q * 9 + d * 0.13) * 5; a.lineTo(64 + Math.cos(q + d * 0.02) * e, 52 + Math.sin(q + d * 0.02) * e); } a.stroke(); } },
+    Plaid() { a.globalAlpha = 0.55; for (let x = 6; x < W2; x += 42) { bar(second, x, 0, 15, H2); bar(third, x + 25, 0, 2.5, H2); } for (let y = 4; y < H2; y += 34) { bar(second, 0, y, W2, 13); bar(third, 0, y + 21, W2, 2.5); } a.globalAlpha = 1; },
+    'Polka Dot'() { for (let y = 9, i = 0; y < H2 + 9; y += 17, i++) for (let x = (i % 2) * 11 + 5; x < W2 + 9; x += 22) dot(second, x, y, 5.4); },
+    Splatter() { many(15, (x, y, i) => { const c = i % 3 ? second : third, d = 5 + rnd() * 7; dot(c, x, y, d); for (let k = 0; k < 8; k++) { const q = rnd() * 6.3, e = d * (1.2 + rnd() * 1.3); dot(c, x + Math.cos(q) * e, y + Math.sin(q) * e, 0.8 + rnd() * 2.4); } }); },
+    Bolt() { for (let y = -4, i = 0; y < H2; y += 38, i++) for (let x = (i % 2) * 21 - 6; x < W2; x += 42) poly(i % 2 ? third : second, [[14, 0], [2, 19], [11, 19], [5, 36], [24, 13], [14, 13], [21, 0]].map(([p, q]) => [x + p, y + q])); },
+    Star() { for (let y = 13, i = 0; y < H2 + 12; y += 27, i++) for (let x = (i % 2) * 16 + 8; x < W2 + 12; x += 32) poly(i % 2 ? third : second, Array.from({ length: 10 }, (_, k) => { const q = k / 10 * 6.283 - 1.571, d = k % 2 ? 4.6 : 11; return [x + Math.cos(q) * d, y + Math.sin(q) * d]; })); },
+    Rose() { for (const [x, y, d] of [[24, 22, 15], [82, 14, 12], [58, 56, 17], [112, 58, 14], [14, 82, 14], [92, 94, 15]]) { for (let k = 0; k < 3; k++) dot('#2f7a3f', x + Math.cos(k * 2.1 + d) * d * 1.3, y + Math.sin(k * 2.1 + d) * d * 1.3, d * 0.6, d * 0.28, k * 2.1 + d); for (const [z, c] of [[1, shade(second, 0.62)], [0.72, second], [0.42, shade(second, 0.72)], [0.2, second]]) for (let k = 0; k < 5; k++) dot(c, x + Math.cos(k * 1.257 + z * 5) * d * z * 0.45, y + Math.sin(k * 1.257 + z * 5) * d * z * 0.45, d * z * 0.55); } },
+    Bandana() { const drop = (x, y, k, q) => { a.save(); a.translate(x, y); a.rotate(q); a.scale(k, k); a.fillStyle = second; a.beginPath(); a.moveTo(0, -15); a.bezierCurveTo(16, -4, 11, 13, 0, 13); a.bezierCurveTo(-11, 13, -9, 0, 0, -15); a.fill(); dot(color, 0, 3, 5.4, 7); dot(second, 0, 5, 2.6); a.restore(); }; for (let y = 20, i = 0; y < H2 + 20; y += 38, i++) for (let x = 14 + (i % 2) * 20; x < W2 + 20; x += 40) { drop(x, y, 1, i + x * 0.05); for (let k = 0; k < 8; k++) dot(second, x + 20 + Math.cos(k * 0.785) * 7, y - 12 + Math.sin(k * 0.785) * 7, 1.5); } },
+    Triangle() { for (let y = 0, i = 0; y < H2; y += 21, i++) for (let x = -12, k = 0; x < W2; x += 12, k++) poly([second, mid, color, third, color][(i * 2 + k * 3) % 5], (i + k) % 2 ? [[x, y], [x + 24, y], [x + 12, y + 21]] : [[x, y + 21], [x + 24, y + 21], [x + 12, y]]); },
+    Zigzag() { for (let y = -10, i = 0; y < H2 + 16; y += 21, i++) stroke(i % 2 ? third : second, 7, Array.from({ length: 11 }, (_, k) => [k * 13 - 2, y + (k % 2) * 14])); },
+    Flame() { for (const [c, high] of [[shade(second, 0.75), 86], [second, 64], [third, 38]]) { a.fillStyle = c; a.beginPath(); a.moveTo(-4, H2); for (let k = 0; k < 6; k++) { const x = k * 23 - 4, up = high * (0.65 + 0.35 * Math.sin(k * 2.7 + 1)); a.bezierCurveTo(x + 2, H2 - up * 0.5, x + 13, H2 - up * 0.6, x + 9, H2 - up); a.bezierCurveTo(x + 20, H2 - up * 0.6, x + 17, H2 - up * 0.25, x + 23, H2 - 8); } a.lineTo(W2 + 9, H2); a.fill(); } },
+    Fade() { const g = a.createLinearGradient(0, 0, 0, H2); g.addColorStop(0.08, color); g.addColorStop(0.95, second); a.fillStyle = g; a.fillRect(0, 0, W2, H2); },
+    Marble() { many(13, (x, y, i) => { let q = rnd() * 6.3; const pts = [[x, y]]; for (let k = 0; k < 16; k++) { q += (rnd() - 0.5) * 1.1; x += Math.cos(q) * 7; y += Math.sin(q) * 7; pts.push([x, y]); } a.globalAlpha = 0.45; stroke(second, 8 - i % 4, pts); a.globalAlpha = 1; stroke(i % 2 ? second : third, 1.6, pts); }); },
+    Honeycomb() { for (let y = 0, i = 0; y < H2 + 14; y += 16.5, i++) for (let x = (i % 2) * 9.5; x < W2 + 12; x += 19) stroke(second, 2.6, Array.from({ length: 7 }, (_, k) => [x + Math.sin(k * 1.0472) * 10.6, y + Math.cos(k * 1.0472) * 10.6])); },
+    Leopard() { for (let y = 8, i = 0; y < H2 + 8; y += 17, i++) for (let x = (i % 2) * 11 + 4; x < W2 + 8; x += 21) { const X = x + rnd() * 6 - 3, Y = y + rnd() * 6 - 3, q = rnd() * 6; dot(mid, X, Y, 5, 4, q); a.strokeStyle = second; a.lineWidth = 3.6; for (const e of [0, 2.4, 4.4]) { a.beginPath(); a.arc(X, Y, 6.4, q + e, q + e + 1.4); a.stroke(); } } },
+    Brush() { many(8, (x, y, i) => { const c = i % 3 ? second : third, q = -0.5; for (let k = -6; k <= 6; k++) { a.globalAlpha = 0.5 + rnd() * 0.5; const far = 26 + rnd() * 18; stroke(c, 1.9, [[x - far * Math.cos(q) + k, y + k * 1.7 - far * Math.sin(q)], [x + far * Math.cos(q) + k, y + k * 1.7 + far * Math.sin(q)]]); } a.globalAlpha = 1; }); },
+  })[look]?.();
+  a.restore(); [color, second, third].forEach((c, i) => bar(c, i * 42, 106, 43, 22)); a.restore();
+}
 function paintInk(a) {
   let seed = 23; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
   const inBox = ([x, y, w, h], fill, draw) => { a.save(); a.beginPath(); a.rect(x, y, w, h); a.clip(); a.fillStyle = fill; a.fillRect(x, y, w, h); a.translate(x, y); draw(w, h); a.restore(); };
   inBox(CAMO, '#6b7446', (w, h) => { for (const color of ['#3f4a28', '#8d8a5a', '#23271a']) for (let i = 0; i < 13; i++) { const x = rnd() * w, y = rnd() * h; a.fillStyle = color; a.beginPath(); for (let k = 0; k < 9; k++) { const q = k / 9 * 6.283, d = 7 + rnd() * 13; a.lineTo(x + Math.cos(q) * d * 1.5, y + Math.sin(q) * d * 0.8); } a.fill(); } });
+  for (const key in TILES) { const q = RACK[key][cfg[key]]; if (q) paintCloth(a, key, q); }
   if (!artInk()) return;
   const leaf = (x, y, r, turn) => { a.save(); a.translate(x, y); a.rotate(turn); a.beginPath(); a.moveTo(0, 0); a.quadraticCurveTo(r * 0.5, -r * 0.45, r * 1.15, 0); a.quadraticCurveTo(r * 0.5, r * 0.45, 0, 0); a.fillStyle = '#2f6b35'; a.fill(); a.strokeStyle = '#0d1a0e'; a.lineWidth = 1.5; a.stroke(); a.beginPath(); a.moveTo(0, 0); a.lineTo(r, 0); a.stroke(); a.restore(); };
   const rose = (x, y, r) => {
@@ -3302,7 +3415,7 @@ const gl3 = (() => {
     let painted = '';
     const paint = () => {                          // repaint only when the face changes
       useArt();
-      const key = [cfg.eyes, cfg.brows, cfg.lips, cfg.beard, cfg.tone, cfg.tattoos, cfg.shirt, fontReady, logoOn()].join();
+      const key = [cfg.eyes, cfg.brows, cfg.lips, cfg.beard, cfg.tone, cfg.tattoos, cfg.shirt, cfg.pants, fontReady, logoOn()].join();
       if (key === painted) return;
       painted = key;
       a.clearRect(0, 0, 1024, 1024); paintFace(a); paintBall(a); paintInk(a); if (logoOn()) a.drawImage(legendLogo(), ...LOGO_ART, LOGO_ART[2]);
@@ -3516,17 +3629,17 @@ function paintCourt(size) {                      // the floor, seen from straigh
   a.fillStyle = look.inside; inside(); a.fill();
   a.fillStyle = look.paint; a.fillRect(583, -146, base - 583, 292);
   a.fillStyle = look.paint; a.beginPath(); a.arc(mid, 0, 110, 0, 7); a.fill();
-  a.strokeStyle = '#fff'; a.lineWidth = 5;
+  a.strokeStyle = '#fff'; a.lineWidth = 11;          // painted wide, so they read from far away
   inside(); a.stroke();
   a.strokeRect(583, -146, base - 583, 292);
   a.beginPath(); a.arc(583, 0, 110, Math.PI / 2, Math.PI * 1.5); a.stroke();
-  a.setLineDash([17, 14]); a.beginPath(); a.arc(583, 0, 110, -Math.PI / 2, Math.PI / 2); a.stroke(); a.setLineDash([]);
+  a.setLineDash([26, 20]); a.beginPath(); a.arc(583, 0, 110, -Math.PI / 2, Math.PI / 2); a.stroke(); a.setLineDash([]);
   a.beginPath(); a.moveTo(BOARD.x, -73); a.lineTo(HOOP_X, -73); a.arc(HOOP_X, 0, 73, Math.PI * 1.5, Math.PI / 2, true); a.lineTo(BOARD.x, 73); a.stroke();
-  for (const e of [1, -1]) for (const x of [640, 690, 740, 790]) { a.beginPath(); a.moveTo(x, e * 146); a.lineTo(x, e * 158); a.stroke(); }
+  for (const e of [1, -1]) for (const x of [640, 690, 740, 790]) { a.beginPath(); a.moveTo(x, e * 146); a.lineTo(x, e * 168); a.stroke(); }
   a.beginPath(); a.moveTo(mid, -half); a.lineTo(mid, half); a.stroke();
   a.beginPath(); a.arc(mid, 0, 110, 0, 7); a.stroke(); a.beginPath(); a.arc(mid, 0, 36, 0, 7); a.stroke();
   a.restore();
-  a.strokeStyle = '#fff'; a.lineWidth = 6; a.strokeRect(left, -half, base - left, half * 2);
+  a.strokeStyle = '#fff'; a.lineWidth = 14; a.strokeRect(left + 7, -half + 7, base - left - 14, half * 2 - 14);
   if (!look.flat && !look.floor) {                 // pools of light from the lamps, darker toward the walls
     const pool = (x, z, far, stops, mode) => { a.save(); a.globalCompositeOperation = mode; const g = a.createRadialGradient(x, z, 20, x, z, far); stops.forEach((c, i) => g.addColorStop(i / (stops.length - 1), c)); a.fillStyle = g; a.fillRect(-760, -750, 1770, 1500); a.restore(); };
     pool(420, 0, 1250, ['rgba(20,8,30,0)', 'rgba(20,8,30,0.06)', 'rgba(16,8,30,0.5)'], 'source-over');
@@ -4357,6 +4470,7 @@ function drawMenu() {
     }
     text(m.label, x + 18, base, size, on ? dark : m.tint || '#fff', 'left');
     if (m.field) { const str = typing.text + (performance.now() % 1000 < 550 ? '|' : ''); text(str || ' ', x + 100, base, size, on ? dark : '#fff', 'left'); if (!typing.text) text('type here', x + 112, base, small, on ? '#06331a88' : '#ffffff55', 'left'); }
+    if (m.swatch) m.swatch.forEach((c, k) => { ctx.fillStyle = c; ctx.fillRect(x + 172 + k * 20, y + 4, 18, row - 13); });
     if (m.note) text(m.note, x + w - 16, base, small, on ? dark : m.shade || (m.ready ? '#7dffa8' : '#ffffff88'), 'right');
     if (m.cost) { text(coins(m.cost), x + w - 16, base, small, on ? dark : '#ffd24a', 'right'); }
     if (m.stat) {
@@ -4454,8 +4568,8 @@ function drawMenu() {
     } else {
       if (screen === 'feedback') { drawFeedbackMenu(); return; }
       if (screen === 'closet' && !WEAR.includes(shopKey)) { drawShelfDemo(shopKey, over.item || cfg[shopKey]); return; }
-      const worn = cfg[shopKey], trying = screen === 'closet' && over.item;
-      if (trying) cfg[shopKey] = over.item;       // try it on before you buy
+      const worn = cfg[shopKey], trying = screen === 'closet' && (over.item || over.show);
+      if (trying) cfg[shopKey] = trying;       // try it on before you buy
       const show = () => drawPreview(stage(), 488, screen === 'main' ? 2.2 : stage() < 700 ? 1.75 : 2, screen === 'emotes' ? over.id || landing : null);
       if (over.build) as(over.build(), show); else show();
       if (trying) cfg[shopKey] = worn;
