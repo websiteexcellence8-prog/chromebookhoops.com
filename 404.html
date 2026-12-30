@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Chromebook Hoops</title>
+<style>body { margin: 0; min-height: 100vh; display: grid; place-content: center; text-align: center; background: #14121f; color: #fff; font: 700 20px sans-serif; } a { color: #7dffa8; }</style>
+</head>
+<body>
+<p>Taking you to the game...</p>
+<p><a id="go" href="/chromebookhoops.com/">Tap here if nothing happens</a></p>
+<script>
+// Some apps change the # in a link to %23 or drop it, which lands here. Put it back and carry on
+const game = '/chromebookhoops.com/';
+let said = location.pathname + location.search + location.hash;
+for (let i = 0; i < 2; i++) try { said = decodeURIComponent(said); } catch {}
+const found = /(admin|gift|owner)=([\w.-]+)/.exec(said), to = game + (found ? '#' + found[1] + '=' + found[2] : '');
+document.getElementById('go').href = to;
+if (location.pathname !== game) location.replace(to);
+</script>
+</body>
+</html>
