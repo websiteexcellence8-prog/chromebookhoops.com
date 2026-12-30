@@ -940,18 +940,19 @@ const MY_DRIBBLE = {
 };
 // Timed from the 2K22 clip. far: how many units the body slides (24 = a foot), arc: the ball's [forward, right] at the start, middle and end, out = away from the body
 const MOVES = {
-  Crossover: { time: 0.62, far: 205, arc: [[18, -50], [31, 4], [18, 50]], deep: 24, roll: 0.4, dip: 0.5 },
+  Crossover: { time: 0.62, far: 205, front: true, arc: [[30, -48], [43, 0], [28, 50]], deep: 5, roll: 0.26, dip: 0.2 },
   'Between the Legs': { time: 0.54, far: 105, arc: [[20, -44], [3, 0], [18, 46]], deep: 22, roll: 0.2, dip: 0.42, split: 24 },
   'Behind the Back': { time: 0.6, far: 180, arc: [[12, -46], [-27, 0], [14, 50]], deep: 17, roll: 0.3, dip: 0.34 },
   'Spin Move': { time: 0.56, far: 150, spin: true, deep: 18, roll: 0.2, dip: 0.35 },
   Hesitation: { time: 0.42, far: 30, stay: true, high: 24, deep: 3, roll: 0.08, dip: 0.1 },
-  'In and Out': { time: 0.5, far: 125, stay: true, inward: true, deep: 20, roll: 0.3, dip: 0.42 },
+  'In and Out': { time: 0.5, far: 125, stay: true, inward: true, deep: 7, roll: 0.24, dip: 0.2, front: true },
+  // front: the ball crosses out in front, so the feet stay wide and the chest stays up to show it
   // back: slides away from the hoop. off: where the free arm goes [forward, height, out]
-  'Curry Cross': { time: 0.5, far: 235, arc: [[18, -50], [33, 6], [15, 50]], deep: 27, roll: 0.46, dip: 0.58, off: [2, 92, 50] },
+  'Curry Cross': { time: 0.5, far: 235, front: true, arc: [[32, -52], [47, 4], [24, 54]], deep: 9, roll: 0.32, dip: 0.28, off: [2, 92, 50] },
   'Pippen Wrap': { time: 0.56, far: 225, arc: [[8, -47], [-29, 2], [18, 50]], deep: 21, roll: 0.42, dip: 0.44, off: [16, 98, 46] },
-  'Snatch Back': { time: 0.52, far: 175, back: 1.5, arc: [[32, -40], [26, 2], [8, 46]], deep: 19, roll: 0.24, dip: 0.3, off: [26, 84, 38] },
+  'Snatch Back': { time: 0.52, far: 175, back: 1.5, front: true, arc: [[44, -40], [43, 0], [20, 48]], deep: 5, roll: 0.18, dip: 0.16, off: [26, 84, 38] },
   'Trae Escape': { time: 0.58, far: 215, back: 0.8, arc: [[24, -44], [1, 0], [10, 52]], deep: 24, roll: 0.36, dip: 0.4, split: 28, off: [24, 78, 44] },
-  Shammgod: { time: 0.66, far: 165, arc: [[25, -45], [39, -22], [18, 46]], deep: 26, roll: 0.44, dip: 0.62, off: [34, 60, 20] },
+  Shammgod: { time: 0.66, far: 165, front: true, arc: [[30, -46], [56, -22], [26, 48]], deep: 9, roll: 0.3, dip: 0.34 },
   'Half Spin': { time: 0.6, far: 90, stay: true, half: true, high: 6, deep: 20, roll: 0.24, dip: 0.36, off: [20, 90, 40] },
   'Hang Hesi': { time: 0.62, far: 45, stay: true, high: 34, deep: -2, roll: 0.14, dip: 0.02, off: [6, 100, 44] },
 };
@@ -1102,7 +1103,7 @@ function moveBall(m) {                           // [forward, height, right]
   const t = clamp(m.t, 0, 1), mid = 0.46, u = t < mid ? t / mid * 0.5 : 0.5 + (t - mid) / (1 - mid) * 0.5;
   let at;
   if (m.stay && !m.inward) at = [20, BALL_R + 60 + m.high * Math.sin(t * Math.PI), 40 * m.from];
-  else if (m.inward) { const q = Math.sin(t * Math.PI); at = [20 + 8 * q, BALL_R + 66 - 36 * q, m.from * (48 - 38 * q)]; }
+  else if (m.inward) { const q = Math.sin(t * Math.PI); at = [22 + 26 * q, BALL_R + 66 - 36 * q, m.from * (48 - 40 * q)]; }
   else if (m.spin) at = [18, BALL_R + 46 + 20 * ease(t) + 8 * Math.sin(t * Math.PI), (26 + 24 * ease(t * 2 - 1)) * (t < 0.5 ? m.from : m.to) * Math.abs(Math.cos(t * Math.PI)) ** 0.5];
   else {
     const [a, b, c] = m.arc, w = [(1 - u) * (1 - 2 * u), 4 * u * (1 - u), u * (2 * u - 1)];
@@ -1120,7 +1121,7 @@ function bodyFlow() {
   }
   const t = clamp(m.t, 0, 1), d = m.to, gone = ease(t) * m.side, w = Math.sin(t * Math.PI), low = ease(t / 0.4) * (1 - 0.55 * ease((t - 0.55) / 0.45));
   // each foot is planted while the body slides past it, then swings to its next spot
-  const walk = steps => { let at = steps[0][2], lift = 0; for (const [a, b, to] of steps) { if (t >= b) at = to; else if (t > a) { const u = (t - a) / (b - a); lift = Math.sin(u * Math.PI) * 8; at += (to - at) * ease(u); break; } else break; } return [lift, clamp(at - gone, -46, 42)]; };
+  const walk = steps => { let at = steps[0][2], lift = 0; for (const [a, b, to] of steps) { if (t >= b) at = to; else if (t > a) { const u = (t - a) / (b - a); lift = Math.sin(u * Math.PI) * 8; at += (to - at) * ease(u); break; } else break; } const spot = clamp(at - gone, -46, 42); return [lift, m.front ? steps[0][2] > 0 ? Math.max(17, spot) : Math.min(-17, spot) : spot]; };
   const lead = walk([[0, 0, 14], [0.06, 0.28, m.side * 0.3 + 20], [0.52, 0.76, m.side + 21]]), trail = walk([[0, 0, -15], [0.28, 0.52, m.side * 0.7 - 9], [0.77, 0.97, m.side - 21]]);
   const f = (m.split || 5) * w, foot = e => e === d ? [f, lead[0], lead[1] * d] : [-f, trail[0], trail[1] * d];
   const load = t < 0.18 ? -0.35 * Math.sin(t / 0.18 * Math.PI) : 0, k = 0.45 + 0.55 * Math.min(1, m.soft), fake = m.inward ? -Math.sin(t * Math.PI * 1.9) : 1;
@@ -2315,6 +2316,19 @@ function bend3(a, b, l1, l2, hint) {
   return [V.add(V.add(a, V.mul(d, along)), V.mul(h, out)), end];
 }
 
+// Moves that switch hands: one hand pushes the ball and follows through, the other waits where it's going and takes it
+function switchHands(pose, m, b, wide) {
+  const t = clamp(m.t, 0, 1), behind = m.arc[1][0] < -10, st = dribbling().st, mid = m.arc[1], rest = e => [18, 82, e * 41 * wide];
+  const onBall = e => [b[0] - (behind ? 5 : 3), clamp(b[1] + 14, 48, 122), b[2] + e * 4];
+  const reach = (e, across) => behind ? [-15, 66, across] : mid[0] < 12 ? [e === m.from ? 8 : 16, 58, across] : [mid[0] * 0.72, 62, across];
+  const push = m.from, take = m.to, let_go = ease((t - 0.3) / 0.16), after = ease((t - 0.56) / 0.3), ready = ease(t / 0.32), got = ease((t - 0.5) / 0.14);
+  const out = m.off ? V.mix([m.off[0], m.off[1], push * m.off[2] * wide], rest(push), ease((t - 0.78) / 0.22)) : rest(push);
+  pose.hands[push] = V.mix(V.mix(onBall(push), reach(push, take * 5), let_go), out, after);
+  pose.hands[take] = V.mix(V.mix([st.off[0] + st.lean * 14, st.off[1], take * st.off[2] * wide], reach(take, take * 27), ready), onBall(take), got);
+  for (const e of [push, take]) { pose.elbows[e] = behind ? [-1, 0.1, e * 0.9] : [-0.6, -0.35, e * 0.9]; pose.fist[e] = 0.12; }
+  pose.palm = t < 0.5 ? push : take;
+}
+
 // ---- Pose: where hands and feet are for whatever the player is doing
 function pose3() {
   const p = player, f = p.face, air = p.y < FLOOR, wide = girth(), size = tall(), S = 17 * wide * bodyType().chest;
@@ -2389,7 +2403,8 @@ function pose3() {
     pose.fist = { 1: 0.05, '-1': 0.05 };
   } else if (ball.held) {                         // dribble: a hand follows the ball on its side of the body
     const b = inHand, d = dribbling(), still = 1 - moving * 0.6, wideOut = p.move || p.hang > 0, top = (wideOut ? 80 : BALL_R + d.high) + 14, busy = d.cross > 0 || wideOut;
-    for (const e of [1, -1]) {
+    if (p.move?.arc) switchHands(pose, p.move, b, wide);
+    else for (const e of [1, -1]) {
       const near2 = b[2] * e;
       if (p.move && p.move.stay || p.hang > 0 ? e === near : near2 > 3 || (Math.abs(near2) <= 3 && e === near)) {
         pose.hands[e] = [b[0] - 2, clamp(b[1] + 15, wideOut ? 56 : top - 13, wideOut ? 122 : top + 8), b[2] + (wideOut ? e * 3 : 0)]; pose.elbows[e] = [-1, -0.1, e * 0.8]; pose.fist[e] = 0.1; pose.palm = e;
