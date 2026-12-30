@@ -86,7 +86,7 @@ const CHOICES = {
   tone: ['Brown', 'Deep', 'Dark', 'Tan', 'Light', 'Fair'], eyes: ['Brown', 'Hazel', 'Green', 'Blue'], brows: ['Medium', 'Thick', 'Thin'],
   nose: ['Medium', 'Wide', 'Narrow'], lips: ['Medium', 'Full', 'Thin'], jaw: ['Medium', 'Strong', 'Slim'], 
   head: ['Wide', 'Extra Wide', 'Medium', 'Slim'], cheeks: ['Medium', 'High', 'Full', 'Lean'], eyeshape: ['Medium', 'Round', 'Narrow'],
-  hair: ['Low Cut', 'Skin Fade', 'Waves', 'Short Fro', 'Big Afro', 'Braids', 'Long Braids', 'Short Dreads', 'Long Dreads'], beard: ['Chin Beard', 'Goatee', 'Full Beard', 'Stubble', 'None'],
+  hair: ['Low Cut', 'Skin Fade', 'Waves', 'Short Fro', 'Big Afro', 'Braids', 'Long Braids', 'Short Dreads', 'Long Dreads', 'Pop Smoke Braids', 'Freeform Dreads'], ears: ['None', 'Diamond Studs', 'Gold Studs', 'Gold Hoops', 'Silver Hoops', 'Cross Earrings'], beard: ['Chin Beard', 'Goatee', 'Full Beard', 'Stubble', 'None'],
   sound: ['On', 'Off'], clock: ['Off', 'On'], green: ['Huge', 'Medium', 'Small'], graphics: ['3D', 'Flat'],
   jumper: ['Patty Mills', 'Stephen Curry', 'Kevin Durant', 'Ray Allen', 'Michael Porter Jr.'],
   dribble: ['Basic', 'Ja Morant', 'Zach LaVine', 'Kyrie Irving', 'Giannis', 'My Dribble', 'Quick', 'Trae Young', 'Derrick Rose', 'Street'],
@@ -333,7 +333,7 @@ const GRIND_AT = [10, 30, 75, 150, 300];
 const grind = {};
 for (const name in BADGES) { const n = (kept('hoops-grind') || {})[name]; grind[name] = Number.isFinite(n) ? clamp(Math.floor(n), 0, GRIND_AT[4]) : 0; }
 const grindTier = name => GRIND_AT.filter(n => grind[name] >= n).length;
-const badge = name => isOwner() ? rated(name) : Math.min(rated(name), grindTier(name));
+const badge = name => who === 2 ? Math.min(3, rated(name)) : isOwner() ? rated(name) : Math.min(rated(name), grindTier(name));
 const grindLevels = () => Object.keys(BADGES).reduce((sum, n) => sum + grindTier(n), 0);
 const START_CAP = 85, LEVELS_PER_POINT = 2;      // everyone but the owner stops at 85 overall; every 2 badge levels raises that by 1, up to 99
 const capOverall = () => isOwner() ? 99 : Math.min(99, START_CAP + Math.floor(grindLevels() / LEVELS_PER_POINT));
@@ -341,7 +341,7 @@ const capPoints = () => capOverall() >= 99 ? POINTS : Math.ceil(450 + (capOveral
 const grindWait = {};
 function grindUp(name) {                         // only real reps in Play count, not practice, the tutorial or store clips
   const now = performance.now();
-  if (quiet || mode !== 'play' || state !== 'play' || isOwner() || grind[name] >= GRIND_AT[4] || now < (grindWait[name] || 0)) return;
+  if (quiet || who === 2 || mode !== 'play' || state !== 'play' || isOwner() || grind[name] >= GRIND_AT[4] || now < (grindWait[name] || 0)) return;
   grindWait[name] = now + 1200;
   const tier = grindTier(name), cap = capOverall();
   grind[name]++; keep('hoops-grind', grind);
@@ -354,7 +354,7 @@ function badgeNote(name) {
   return `${b.about}. ${t < 5 ? `${TIERS[t + 1]} needs ${b.at[t]} ${b.any.map(k => RATINGS[k]).join(' or ')}` : 'Maxed'}`;
 }
 const badgePop = { name: '', tier: 0, life: 0 };
-function popBadge(name) { const tier = badge(name); if (tier && !quiet) Object.assign(badgePop, { name, tier, life: 1.8 }); }
+function popBadge(name) { const tier = badge(name); if (tier && !quiet && who === 1) Object.assign(badgePop, { name, tier, life: 1.8 }); }
 const shotBadge = () => player.sinceMove < 1 ? 'Shifty Shooter' : isThree() && toHoop().far > COURT.arc + 70 && badge('Limitless Range') ? 'Limitless Range' : 'Set Shot Specialist';
 
 // What the ratings do on the court
@@ -380,7 +380,7 @@ function heading(dx, dz) {
 const inked = () => cfg.tattoos === 'Blackout';
 const CLOSE = 150, atLine = () => Math.abs(player.x - 599) < 24 && Math.abs(player.z) < 34;      // close shots, and standing at the free throw line
 function greenZone() {                   // Settings size, scaled by the rating for where you're standing
-  const rating = isThree() ? build.three : atLine() ? build.ft : toHoop().far < CLOSE ? build.close : build.mid, k = (0.35 + 0.65 * (rating - 25) / 74) * (hot(isThree() ? 'Sharpshooter' : 'Shot Creator') || (toHoop().far < CLOSE && hot('Post Scorer')) ? 1.6 : 1) * (1 + 0.07 * badge(shotBadge()));
+  const rating = isThree() ? build.three : atLine() ? build.ft : toHoop().far < CLOSE ? build.close : build.mid, k = (0.35 + 0.65 * (rating - 25) / 74) * (hot(isThree() ? 'Sharpshooter' : 'Shot Creator') || (toHoop().far < CLOSE && hot('Post Scorer')) ? 1.6 : 1) * (1 + 0.07 * badge(shotBadge())) * (foe.on ? 1 - 0.88 * contest() : 1);
   return GREEN_SIZES[cfg.green].map((v, i) => Math.min([0.52, 0.29][i], v * k));
 }
 let mode = 'play';                      // play | practice
@@ -394,23 +394,32 @@ try {
 } catch {}
 const keys = {}, window_keys = keys;
 
+// Who the code is running for right now: 1 = you, 2 = the AI you're playing. The AI goes through the same moves, shots and rules
+let who = 1;
+const newPlayer = (x, z = 0) => ({ x, y: FLOOR, z, vx: 0, vy: 0, vz: 0, aim: Math.PI / 2, face: 1, run: 0, charging: false, charge: 0, armsUp: 0, step: 0, stepWait: 0, shotJump: false, result: null, hand: 1, beat: 0, sinceMove: 9, clip: 0, clipHand: 1, hang: 0, hangSide: 1, flow: null, flowing: 0, sway: 0, lastYaw: Math.PI / 2, bounce: 0, crossing: false, move: null, moveWait: 0, queue: [], dunk: null, stepKind: null, emote: 0, emoteNext: false, yaw: Math.PI / 2, stun: 0, stealWait: 0, reach: 0 });
+function newBall() {                             // held: does whoever's turn it is have it
+  const b = { x: 280, y: FLOOR - BALL_R, z: 0, vx: 0, vy: 0, vz: 0, way: [1, 0], spin: 0, heldBy: 1, by: 1, last: 1, live: false, points: 2, cooldown: 0, below: false, green: false, dead: 0 };
+  Object.defineProperty(b, 'held', { enumerable: true, get() { return b.heldBy === who; }, set(v) { if (v) b.heldBy = who; else if (b.heldBy === who) b.heldBy = 0; } });
+  return b;
+}
 function reset() {
   goat = null; hoopFx = null; if (!quiet) take.meter = take.left = 0;
   shots = 0; makes = 0; if (!quiet) { aura.waves = []; aura.heat = aura.makes = 0; }
   score = 0; timeLeft = GAME_SECONDS; streak = 0; netSwing = 0;
-  player = { x: 250, y: FLOOR, z: 0, vx: 0, vy: 0, vz: 0, aim: Math.PI / 2, face: 1, run: 0, charging: false, charge: 0, armsUp: 0, step: 0, stepWait: 0, shotJump: false, result: null, hand: 1, beat: 0, sinceMove: 9, clip: 0, clipHand: 1, hang: 0, hangSide: 1, flow: null, flowing: 0, sway: 0, lastYaw: Math.PI / 2, bounce: 0, crossing: false, move: null, moveWait: 0, queue: [], dunk: null, stepKind: null, emote: 0, emoteNext: false, yaw: Math.PI / 2 };
-  ball = { x: 280, y: FLOOR - BALL_R, z: 0, vx: 0, vy: 0, vz: 0, way: [1, 0], spin: 0, held: true, live: false, points: 2, cooldown: 0, below: false, green: false, dead: 0 };
+  player = newPlayer(250);
+  ball = newBall();
   message = { text: '', life: 0, color: '#fff' };
   cam = null;
   player.aim = player.yaw = heading(1, 0);
+  if (foe.on) tipOff();
 }
 
-function say(text, color = '#fff') { message = { text, color, life: 1.3 }; }
+function say(text, color = '#fff') { if (who === 2) return; message = { text, color, life: 1.3 }; }
 
 // ---------- Sound ----------
 let audio;
 function beep(freq, length = 0.1, type = 'sine', volume = 0.12) {
-  if (cfg.sound === 'Off' || quiet) return;
+  if (cfg.sound === 'Off' || quiet) return; if (who === 2) volume *= 0.5;
   try {
     audio ??= new AudioContext();
     const o = audio.createOscillator(), g = audio.createGain();
@@ -541,7 +550,7 @@ let screen = 'main', picked = 0;
 function openMenu(name) {
   const from = MENUS[name].rows.findIndex(m => m.opens === screen);
   if (name === 'main') { if (state !== 'menu') newAct(); else spinAngle = 0.28; }
-  state = 'menu'; player.charging = false;
+  state = 'menu'; player.charging = false; foe.on = false;
   picked = screen === name ? 0 : Math.max(0, name === 'animations' && screen === 'shop' ? MENUS.animations.rows.findIndex(m => m.anim === shopKey) : from);
   asking = ''; if (name === 'name') typing.text = profile.name; if (name === 'title') typing.text = profile.title || ''; if (name === 'owner') { typing.text = ''; gift.link = ''; }
   if (name === 'camera' || name === 'court' || name === 'animations' || name === 'shop') { reset(); demo.clip = ''; }
@@ -549,9 +558,9 @@ function openMenu(name) {
   beep(440, 0.05);
 }
 let matchStart = 0;
-function findMatch() { openMenu('match'); matchStart = performance.now(); }
+function findMatch() { newFoe(); openMenu('match'); matchStart = performance.now(); }
 function leaveGame() { openMenu(mode === 'tutorial' ? 'tutorial' : 'main'); }
-function startGame(which) { mode = which; screen = 'main'; reset(); state = 'play'; beep(660, 0.2); }
+function startGame(which, versus = foe.on) { foe.on = versus && which === 'play'; mode = which; screen = 'main'; reset(); state = 'play'; beep(660, 0.2); }
 
 const option = (key, label) => ({ label, value: () => cfg[key], act: by => change(key, by) });
 const opens = (label, name) => ({ label, opens: name, act: () => openMenu(name) });
@@ -632,7 +641,7 @@ const MENUS = {
   face: { get title() { return welcome ? 'YOUR FACE' : 'FACE'; }, back: 'player', get rows() { return [
     { label: 'Face preset', value: faceName, act: changeFace },
     option('head', 'Head width'), option('tone', 'Skin tone'), option('eyes', 'Eye color'), option('eyeshape', 'Eye shape'), option('brows', 'Eyebrows'), option('nose', 'Nose'),
-    option('lips', 'Lips'), option('cheeks', 'Cheeks'), option('jaw', 'Jaw'), option('hair', 'Hair'), option('beard', 'Beard'), welcome ? { label: 'Done, let me play', act: endWelcome } : BACK,
+    option('lips', 'Lips'), option('cheeks', 'Cheeks'), option('jaw', 'Jaw'), option('hair', 'Hair'), option('beard', 'Beard'), option('ears', 'Earrings'), welcome ? { label: 'Done, let me play', act: endWelcome } : BACK,
   ]; } },
   animations: { title: 'ANIMATIONS', back: 'style', rows: [
     clip('jumper', 'Jump shot'), clip('dribble', 'Dribble style'), clip('move', 'Dribble move (D)'), clip('stepback', 'Step back (A)'), clip('dunk', 'Dunk'),
@@ -675,7 +684,7 @@ const MENUS = {
   help: { title: 'HELP', back: 'settings', rows: [BACK], lines: [
     ['Arrows', 'Move in any direction'], ['Space', 'Jump'], ['S', 'Hold, then let go in the green to shoot'], ['S', 'While driving: layup, or dunk if you hold Shift to sprint'],
     ['A', 'Step back'], ['D', 'Hold it and tap an arrow: dribble moves.  Tap it alone: your equipped move'], ['1 to 0', 'Every dribble move has a number.  7: size-up  8: Curry cross  9: snatch back  0: Shammgod'], ['T', 'Takeover, when the meter is full'], ['L', 'Change your emote during a game'], ['C', 'Change the camera during a game'], ['Esc', 'Main menu'],
-    ['Play', 'Solo court: grind badges here. Rep and coins will come from online games'], ['Practice', 'No score, and the ball comes right back'],
+    ['Play', 'One on one against an AI, first to 21. Buckets pay rep and coins'], ['Defense', 'S: steal.  Space: jump to block or contest.  After a stop, take it back past the 3-point line'], ['Practice', 'No score, and the ball comes right back'],
   ] },
   emotes: { title: 'EMOTES', back: 'style', rows: [
     ...LANDINGS.map(l => ({ label: l.name, id: l.id, act: () => setLanding(l.id) })), BACK,
@@ -844,7 +853,7 @@ function shotPose(m) {
 }
 function faceHoop() { const d = toHoop(); player.face = hoopSide(); player.aim = heading(d.x, d.z); }
 function startShot() {
-  if (player.dunk) return;
+  if (player.dunk || mustClear()) return;
   player.move = null; player.queue = [];
   player.charging = true; player.charge = 0; player.shotJump = false;
   player.result = null; faceHoop();
@@ -876,12 +885,13 @@ function shoot() {
   const down = Math.sqrt(2 * (RIM.y - apex) / BALL_GRAVITY);
   ball.vy = -BALL_GRAVITY * up;
   ball.vx = dx / (up + down); ball.vz = dz / (up + down);
-  shots++;
+  shots++; ball.by = who;
+  if (rejected(1)) { player.emoteNext = false; return; }
   player.emoteNext = green && landing !== 'none';               // greens land in the celebration
   ball.green = green;
   if (green) {
     if (landing !== 'none') player.armsUp = landing === 'windmill' && player.shotJump ? 0 : 0.28;                 // snap out of the follow-through on the way down
-    goat = { life: GOAT_TIME };
+    if (who === 1) goat = { life: GOAT_TIME };
     if (atHead()) playFx(greenSound()); else beep(1180, 0.12, 'triangle');      // at the hoop, the sound waits for the swish
   } else beep(320, 0.08);
 }
@@ -897,23 +907,23 @@ const JUMPERS = {
   'Michael Porter Jr.': { time: 0.78, hop: 370, kick: 2, wide: 1.05, pose: [[0, 20, 100, 0], [0.25, 12, 112, 12], [0.5, 6, 174, 4], ...RELEASE] },
 };
 // Dribble styles. rate: speed; high: bounce height; cross: switches hands every so many bounces (0 = never)
-// st, the stance (from the 2K22 clip: bent low, feet wide, off arm out): drop, lean, feet apart, ball-side foot back, off hand [forward, height, out], rock
+// st, the stance (from the 2K22 clip: bent low, feet wide, off arm out): drop, lean, feet apart, ball-side foot back, off hand [forward, height, out], rock, and how much the hips sway, the body bobs and the free foot taps
 const DRIBBLES = {
-  Basic: { rate: 7.1, high: 60, cross: 0, st: { drop: 13, lean: 0.36, apart: 16, ahead: 8, off: [20, 82, 27], rock: 0.02 } },
-  'Ja Morant': { rate: 10.5, high: 44, cross: 3, st: { drop: 20, lean: 0.5, apart: 19, ahead: 13, off: [6, 76, 36], rock: 0.07 } },
-  'Zach LaVine': { rate: 7.6, high: 56, cross: 4, st: { drop: 12, lean: 0.32, apart: 17, ahead: 14, off: [14, 72, 30], rock: 0.03 } },
-  'Kyrie Irving': { rate: 9.4, high: 44, cross: 1, st: { drop: 23, lean: 0.58, apart: 22, ahead: 3, off: [27, 62, 24], rock: 0.09 } },
-  'Giannis': { rate: 5.7, high: 74, cross: 0, st: { drop: 8, lean: 0.28, apart: 15, ahead: 15, off: [24, 94, 26], rock: 0.02 } },
-  'My Dribble': { rate: 7.1, high: 60, cross: 0, clip: true, st: { drop: 21, lean: 0.5, apart: 21, ahead: 10, off: [20, 72, 30], rock: 0.03 } },
-  Quick: { rate: 11.4, high: 38, cross: 0, st: { drop: 25, lean: 0.64, apart: 23, ahead: 11, off: [14, 66, 41], rock: 0.04 } },
-  'Trae Young': { rate: 9.9, high: 42, cross: 2, st: { drop: 21, lean: 0.55, apart: 20, ahead: 9, off: [26, 68, 25], rock: 0.11 } },
-  'Derrick Rose': { rate: 8.3, high: 50, cross: 2, st: { drop: 16, lean: 0.42, apart: 24, ahead: -6, off: [8, 74, 42], rock: 0.13 } },
-  Street: { rate: 7.8, high: 46, cross: 5, st: { drop: 28, lean: 0.7, apart: 27, ahead: 17, off: [-10, 78, 44], rock: 0.08 } },
+  Basic: { rate: 7.1, high: 60, cross: 0, st: { drop: 9, lean: 0.3, apart: 26, ahead: 8, off: [20, 82, 27], rock: 0.02, sway: 0, bob: 1.4, tap: 0 } },
+  'Ja Morant': { rate: 10.5, high: 44, cross: 3, st: { drop: 15, lean: 0.4, apart: 32, ahead: 15, off: [6, 76, 36], rock: 0.07, sway: 3, bob: 3.6, tap: 7 } },
+  'Zach LaVine': { rate: 7.6, high: 56, cross: 4, st: { drop: 6, lean: 0.22, apart: 23, ahead: 18, off: [14, 72, 30], rock: 0.03, sway: 1.5, bob: 1, tap: 0 } },
+  'Kyrie Irving': { rate: 9.4, high: 44, cross: 1, st: { drop: 17, lean: 0.46, apart: 39, ahead: 2, off: [27, 62, 24], rock: 0.09, sway: 8, bob: 1.6, tap: 0 } },
+  'Giannis': { rate: 5.7, high: 74, cross: 0, st: { drop: 3, lean: 0.16, apart: 21, ahead: 22, off: [24, 94, 26], rock: 0.02, sway: 0, bob: 0.8, tap: 0 } },
+  'My Dribble': { rate: 7.1, high: 60, cross: 0, clip: true, st: { drop: 14, lean: 0.42, apart: 33, ahead: 10, off: [20, 72, 30], rock: 0.03, sway: 2, bob: 1.4, tap: 0 } },
+  Quick: { rate: 11.4, high: 38, cross: 0, st: { drop: 18, lean: 0.52, apart: 34, ahead: 13, off: [14, 66, 41], rock: 0.04, sway: 1.5, bob: 2.4, tap: 5 } },
+  'Trae Young': { rate: 9.9, high: 42, cross: 2, st: { drop: 14, lean: 0.38, apart: 35, ahead: 6, off: [26, 68, 25], rock: 0.11, sway: 6, bob: 1.8, tap: 4 } },
+  'Derrick Rose': { rate: 8.3, high: 50, cross: 2, st: { drop: 11, lean: 0.3, apart: 40, ahead: -9, off: [8, 74, 42], rock: 0.13, sway: 9, bob: 2.2, tap: 0 } },
+  Street: { rate: 7.8, high: 46, cross: 5, st: { drop: 19, lean: 0.54, apart: 42, ahead: 18, off: [-10, 78, 44], rock: 0.1, sway: 11, bob: 3, tap: 0 } },
 };
 // Your own dribble, taken from Dribble.fbx (21 frames that loop). Each frame: right hand from the shoulder, elbow, fingers, ball (its height is from the floor), left hand
 const MY_DRIBBLE = {
-  hip: 54, lean: 0.5, nod: -0.2, time: 0.7, leftElbow: [-0.8, 0.05, -0.9],
-  feet: { 1: { p: [-13.2, 22.3], turn: 0.96, knee: [0.82, -0.13, 0.56] }, '-1': { p: [19.1, -22.7], turn: -0.51, knee: [0.92, 0.33, -0.2] } },
+  hip: 62, lean: 0.42, nod: -0.2, time: 0.7, leftElbow: [-0.8, 0.05, -0.9],
+  feet: { 1: { p: [-10, 34], turn: 0.62, knee: [0.72, 0.1, 0.85] }, '-1': { p: [15, -33], turn: -0.5, knee: [0.75, 0.1, -0.8] } },
   frames: [
     [17.1, -6.7, 26.8, -0.51, -0.7, 0.5, 0.83, 0.28, 0.49, 30.4, 79, 23.4, -3.8, -49.6, -21.9],
     [18, -6.5, 26.4, -0.48, -0.72, 0.5, 0.83, 0.27, 0.49, 31.2, 79.1, 23.1, -3.6, -49.7, -22],
@@ -940,21 +950,22 @@ const MY_DRIBBLE = {
 };
 // Timed from the 2K22 clip. far: how many units the body slides (24 = a foot), arc: the ball's [forward, right] at the start, middle and end, out = away from the body
 const MOVES = {
-  Crossover: { time: 0.62, far: 205, front: true, arc: [[30, -48], [43, 0], [28, 50]], deep: 5, roll: 0.26, dip: 0.2 },
-  'Between the Legs': { time: 0.54, far: 105, arc: [[20, -44], [3, 0], [18, 46]], deep: 22, roll: 0.2, dip: 0.42, split: 24 },
-  'Behind the Back': { time: 0.6, far: 180, arc: [[12, -46], [-27, 0], [14, 50]], deep: 17, roll: 0.3, dip: 0.34 },
-  'Spin Move': { time: 0.56, far: 150, spin: true, deep: 18, roll: 0.2, dip: 0.35 },
-  Hesitation: { time: 0.42, far: 30, stay: true, high: 24, deep: 3, roll: 0.08, dip: 0.1 },
-  'In and Out': { time: 0.5, far: 125, stay: true, inward: true, deep: 7, roll: 0.24, dip: 0.2, front: true },
+  Crossover: { time: 0.62, far: 205, front: true, arc: [[30, -48], [43, 0], [28, 50]], deep: 5, roll: 0.3, dip: 0.2, act: { lead: 6 } },
+  'Between the Legs': { time: 0.54, far: 105, arc: [[20, -44], [3, 0], [18, 46]], deep: 11, roll: 0.14, dip: 0.3, split: 34, act: { twist: -0.12 } },
+  'Behind the Back': { time: 0.6, far: 180, arc: [[12, -46], [-27, 0], [14, 50]], deep: 5, roll: 0.2, dip: 0.12, act: { twist: 0.34, lead: 20, trail: -14 } },
+  'Spin Move': { time: 0.56, far: 150, spin: true, deep: 11, roll: 0.24, dip: 0.24 },
+  Hesitation: { time: 0.42, far: 30, stay: true, high: 24, deep: -4, roll: 0.08, dip: -0.1, act: { stutter: 7, lead: 8, trail: -8 } },
+  'In and Out': { time: 0.5, far: 125, stay: true, inward: true, deep: 7, roll: 0.3, dip: 0.2, front: true, act: { lead: 16, trail: -10 } },
+  // act, what the body adds: lead / trail foot forward, twist, hop, stutter steps, knee up
   // front: the ball crosses out in front, so the feet stay wide and the chest stays up to show it
   // back: slides away from the hoop. off: where the free arm goes [forward, height, out]
-  'Curry Cross': { time: 0.5, far: 235, front: true, arc: [[32, -52], [47, 4], [24, 54]], deep: 9, roll: 0.32, dip: 0.28, off: [2, 92, 50] },
-  'Pippen Wrap': { time: 0.56, far: 225, arc: [[8, -47], [-29, 2], [18, 50]], deep: 21, roll: 0.42, dip: 0.44, off: [16, 98, 46] },
-  'Snatch Back': { time: 0.52, far: 175, back: 1.5, front: true, arc: [[44, -40], [43, 0], [20, 48]], deep: 5, roll: 0.18, dip: 0.16, off: [26, 84, 38] },
-  'Trae Escape': { time: 0.58, far: 215, back: 0.8, arc: [[24, -44], [1, 0], [10, 52]], deep: 24, roll: 0.36, dip: 0.4, split: 28, off: [24, 78, 44] },
-  Shammgod: { time: 0.66, far: 165, front: true, arc: [[30, -46], [56, -22], [26, 48]], deep: 9, roll: 0.3, dip: 0.34 },
-  'Half Spin': { time: 0.6, far: 90, stay: true, half: true, high: 6, deep: 20, roll: 0.24, dip: 0.36, off: [20, 90, 40] },
-  'Hang Hesi': { time: 0.62, far: 45, stay: true, high: 34, deep: -2, roll: 0.14, dip: 0.02, off: [6, 100, 44] },
+  'Curry Cross': { time: 0.5, far: 235, front: true, arc: [[32, -52], [47, 4], [24, 54]], deep: 12, roll: 0.42, dip: 0.3, act: { hop: 7, lead: -6 }, off: [2, 92, 50] },
+  'Pippen Wrap': { time: 0.56, far: 225, arc: [[8, -47], [-29, 2], [18, 50]], deep: 9, roll: 0.32, dip: 0.4, act: { twist: 0.2, lead: 30, trail: -20 }, off: [16, 98, 46] },
+  'Snatch Back': { time: 0.52, far: 175, back: 1.5, front: true, arc: [[44, -40], [43, 0], [20, 48]], deep: 6, roll: 0.12, dip: -0.2, act: { lead: 26, trail: -16 }, off: [26, 84, 38] },
+  'Trae Escape': { time: 0.58, far: 215, back: 0.8, arc: [[24, -44], [1, 0], [10, 52]], deep: 9, roll: 0.3, dip: 0.12, split: 30, act: { hop: 5, twist: 0.16 }, off: [24, 78, 44] },
+  Shammgod: { time: 0.66, far: 165, front: true, arc: [[30, -46], [56, -22], [26, 48]], deep: 14, roll: 0.26, dip: 0.5, act: { lead: 34, trail: -18, twist: -0.18 } },
+  'Half Spin': { time: 0.6, far: 90, stay: true, half: true, high: 6, deep: 11, roll: 0.24, dip: 0.24, off: [20, 90, 40] },
+  'Hang Hesi': { time: 0.62, far: 45, stay: true, high: 34, deep: -6, roll: 0.16, dip: -0.14, act: { knee: 20 }, off: [6, 100, 44] },
 };
 // Moves in a row: [move, how big]. The size-up button plays the set you equipped
 const COMBOS = {
@@ -1116,16 +1127,17 @@ function bodyFlow() {
   const p = player, m = p.move;
   if (!m) {
     if (!(p.hang > 0) || !ball.held) return null;
-    const d = p.hangSide, feet = e => [e === d ? 7 : -7, 0, e * 24];       // stands out wide and lets the ball ride
-    return [-0.09 * d, 0.42, 18, 0.16 * d, ...feet(1), ...feet(-1)];
+    const d = p.hangSide, feet = e => [e === d ? 9 : -9, 0, e * 34];       // stands out wide and lets the ball ride
+    return [-0.09 * d, 0.34, 13, 0.16 * d, ...feet(1), ...feet(-1)];
   }
   const t = clamp(m.t, 0, 1), d = m.to, gone = ease(t) * m.side, w = Math.sin(t * Math.PI), low = ease(t / 0.4) * (1 - 0.55 * ease((t - 0.55) / 0.45));
   // each foot is planted while the body slides past it, then swings to its next spot
-  const walk = steps => { let at = steps[0][2], lift = 0; for (const [a, b, to] of steps) { if (t >= b) at = to; else if (t > a) { const u = (t - a) / (b - a); lift = Math.sin(u * Math.PI) * 8; at += (to - at) * ease(u); break; } else break; } const spot = clamp(at - gone, -46, 42); return [lift, m.front ? steps[0][2] > 0 ? Math.max(17, spot) : Math.min(-17, spot) : spot]; };
-  const lead = walk([[0, 0, 14], [0.06, 0.28, m.side * 0.3 + 20], [0.52, 0.76, m.side + 21]]), trail = walk([[0, 0, -15], [0.28, 0.52, m.side * 0.7 - 9], [0.77, 0.97, m.side - 21]]);
-  const f = (m.split || 5) * w, foot = e => e === d ? [f, lead[0], lead[1] * d] : [-f, trail[0], trail[1] * d];
+  const walk = steps => { let at = steps[0][2], lift = 0; for (const [a, b, to] of steps) { if (t >= b) at = to; else if (t > a) { const u = (t - a) / (b - a); lift = Math.sin(u * Math.PI) * 8; at += (to - at) * ease(u); break; } else break; } const spot = clamp(at - gone, -52, 52), gap = m.split ? 6 : 20; return [lift, steps[0][2] > 0 ? Math.max(gap, spot) : Math.min(-gap, spot)]; };
+  const lead = walk([[0, 0, 27], [0.06, 0.28, m.side * 0.3 + 34], [0.52, 0.76, m.side + 32]]), trail = walk([[0, 0, -27], [0.28, 0.52, m.side * 0.7 - 24], [0.77, 0.97, m.side - 32]]);
+  const f = (m.split || 5) * w, a = m.act || {}, hop = (a.hop || 0) * Math.max(0, Math.sin(t * Math.PI * 2 - 2)), tap = q => (a.stutter || 0) * w * Math.max(0, Math.sin(t * Math.PI * 7 + q));
+  const foot = e => e === d ? [f + (a.lead || 0) * w, lead[0] + hop + tap(0), lead[1] * d] : [-f + (a.trail || 0) * w + (a.knee || 0) * 0.7 * w, trail[0] + hop + tap(Math.PI) + (a.knee || 0) * w, trail[1] * d];
   const load = t < 0.18 ? -0.35 * Math.sin(t / 0.18 * Math.PI) : 0, k = 0.45 + 0.55 * Math.min(1, m.soft), fake = m.inward ? -Math.sin(t * Math.PI * 1.9) : 1;
-  return [m.roll * d * (Math.sin(Math.min(1, t / 0.9) * Math.PI) + load) * k * fake, 0.32 + m.dip * low * k * 0.7, 11 + m.deep * low * k * 0.9, (0.5 * w - 0.2) * d * (m.spin ? 0 : m.stay ? 0.4 : 1) * fake, ...foot(1), ...foot(-1)];
+  return [m.roll * d * (Math.sin(Math.min(1, t / 0.9) * Math.PI) + load) * k * fake, 0.3 + m.dip * low * k * 0.7, 11 + m.deep * low * k * 0.9 - hop, (a.twist || 0) * d * w + (0.5 * w - 0.2) * d * (m.spin ? 0 : m.stay ? 0.4 : 1) * fake, ...foot(1), ...foot(-1)];
 }
 function stepFlow(dt) {
   const p = player, want = p.y >= FLOOR && !p.charging && !p.dunk && !p.step && !p.emote ? bodyFlow() : null, speed = Math.hypot(p.vx, p.vz);
@@ -1174,13 +1186,14 @@ function dunkBall(d) {                           // [forward, height, right]
 // ---------- Driving to the hoop: layups, and dunks off the run ----------
 const stick = { x: 0, y: 0, sprint: false };      // left stick and right trigger
 function steer() {                               // where the player is being pushed: [x, z, how hard 0-1]
+  if (who === 2) return foe.brain.steer;
   if (quiet) return demo.go ? [...demo.go, 1] : [0, 0, 0];
   if (showing()) return coach.push || [0, 0, 0];
   const across = (arrowOn('ArrowRight') ? 1 : 0) - (arrowOn('ArrowLeft') ? 1 : 0) + stick.x, ahead = (arrowOn('ArrowUp') ? 1 : 0) - (arrowOn('ArrowDown') ? 1 : 0) - stick.y;
   const hard = Math.hypot(across, ahead), n = hard > 1 ? 1 / hard : 1, phi = camera() === 'Side' ? 0 : cam ? cam.phi : Math.PI / 2;
   return [(across * Math.cos(phi) + ahead * Math.sin(phi)) * n, (across * Math.sin(phi) - ahead * Math.cos(phi)) * n, Math.min(1, hard)];
 }
-const sprinting = () => !quiet && !showing() && (stick.sprint || !!keys.ShiftLeft || !!keys.ShiftRight);
+const sprinting = () => who === 2 ? foe.brain.sprint : !quiet && !showing() && (stick.sprint || !!keys.ShiftLeft || !!keys.ShiftRight);
 // Layups: the ball's path like a dunk, then it's let go toward the rim
 const LAYUPS = {
   Layup: { time: 0.46, off: 40, path: [[0, 20, 100, 12], [0.4, 16, 122, 15], [0.75, 14, 158, 11], [1, 18, 182, 7]] },
@@ -1201,25 +1214,26 @@ function startLayup(side = dribbleHand(), kind) {
 const RIM_ROLL = 34;
 function layItUp() {                             // let it go softly; an open layup drops
   const d = player.dunk;
-  shots++;
-  ball.held = false; ball.live = true; ball.below = false; ball.green = false; ball.sure = Math.random() < 0.64 + build.layup * 0.004 + 0.03 * (d.part ? badge('Float Game') : d.euro || d.reverse ? badge('Layup Mixmaster') : 0);
+  shots++; ball.by = who;
+  ball.held = false; ball.live = true; ball.below = false; ball.green = false; ball.sure = Math.random() < 0.64 + build.layup * 0.004 + 0.03 * (d.part ? badge('Float Game') : d.euro || d.reverse ? badge('Layup Mixmaster') : 0) - (foe.on ? 0.5 * contest() : 0);
   if (ball.sure && (d.part || d.euro || d.reverse)) { const name = d.part ? 'Float Game' : 'Layup Mixmaster'; popBadge(name); grindUp(name); }
   ball.points = 2; ball.cooldown = 0.6; ball.call = `${d.name.toUpperCase()}! +2`;
   const apex = Math.min(ball.y, RIM.y) - (d.part ? 60 : 26), up = Math.sqrt(2 * (ball.y - apex) / BALL_GRAVITY), down = Math.sqrt(2 * (RIM.y - apex) / BALL_GRAVITY);
   ball.vy = -BALL_GRAVITY * up; ball.vx = (HOOP_X - ball.x) / (up + down); ball.vz = -ball.z / (up + down);
   if (!ball.sure) ball.vz += (ball.z > 0 ? -1 : 1) * RIM_ROLL / (up + down);       // rolls off the side of the rim
-  beep(420, 0.07);
+  beep(420, 0.07); rejected(0.85);
 }
 // Shoot button or stick while attacking the rim. Returns true when it became a layup or dunk.
 function attack({ sprint = sprinting(), side, dunk: name } = {}) {
   const p = player, d = toHoop(), [mx, mz, hard] = steer();
-  if (!ball.held || p.dunk || p.charging || p.y < FLOOR || p.step || p.x > BOARD.x - 6 || hard < 0.3 || (mx * d.x + mz * d.z) < 0.25 * hard) return false;
+  if (!ball.held || p.dunk || p.charging || p.y < FLOOR || p.step || p.x > BOARD.x - 6 || (foe.on && match.clear === who) || hard < 0.3 || (mx * d.x + mz * d.z) < 0.25 * hard) return false;
   if (sprint && d.far < 110 + dunkRange() && p.x < RIM.right) { startDunk(name, side); return true; }
   if (d.far > 230 || d.far < 12) return false;
   startLayup(side);
   return true;
 }
 function shootPressed() {                        // S, X or Square
+  if (foe.on && who === 1 && ball.heldBy === 2) return trySteal();
   const p = player, d = p.dunk;
   if (d && d.lay && !d.euro && d.t < 0.45 && d.from[1] >= FLOOR && Math.hypot(d.from[0] - HOOP_X, d.from[2]) > 60) {        // second tap: euro step
     const from = d.from, side = d.side; p.dunk = null; [p.x, p.y, p.z] = from; startLayup(side, 'Euro Step'); return;
@@ -1231,7 +1245,7 @@ function shootPressed() {                        // S, X or Square
 let padName = '', padWas = [], padRepeat = 0, padDir = '';
 const isSony = () => /054c|sony|dualsense|dualshock|playstation/i.test(padName);
 const flick = { on: false, t: 0, sweep: 0, last: 0, x: 0, y: 0, done: false, shot: false };
-function rumble(strong, ms) { try { padNow()?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: strong })?.catch?.(() => {}); } catch {} }
+function rumble(strong, ms) { if (who === 2) return; try { padNow()?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: strong })?.catch?.(() => {}); } catch {} }
 function padNow() {
   try { return [...(navigator.getGamepads?.() || [])].filter(g => g && g.connected).sort((a, b) => (b.mapping === 'standard') - (a.mapping === 'standard'))[0] || null; } catch { return null; }
 }
@@ -1513,8 +1527,8 @@ function buildStations() {
 
 // ---------- Takeover: fill the meter with buckets, then set it off ----------
 const take = { meter: 0, left: 0 }, TAKE_TIME = 20;
-const hot = name => take.left > 0 && build.takeover === name;
-function feedTakeover(amount) { if (!quiet && build.takeover && !take.left) take.meter = clamp(take.meter + amount, 0, 1); }
+const hot = name => who === 1 && take.left > 0 && build.takeover === name;
+function feedTakeover(amount) { if (!quiet && who === 1 && ball.by === 1 && build.takeover && !take.left) take.meter = clamp(take.meter + amount, 0, 1); }
 function startTakeover() {
   if (!build.takeover || take.left || take.meter < 1) return;
   take.left = TAKE_TIME; take.meter = 0;
@@ -1561,7 +1575,7 @@ const LOGO = 'Legend Logo', logoOn = () => isOwner() && rep.fx === LOGO;
 const floors = () => [...(isOwner() ? [LOGO] : []), 'None', ...RANKS.filter(r => r.fx && rep.points >= r.at).map(r => r.fx)];
 const floorFx = () => floors().includes(rep.fx) && rep.fx !== 'None' ? (logoOn() ? LEGEND : RANKS.find(r => r.fx === rep.fx)) : null;
 const flash = { rep: 0, coins: 0, life: 0 };
-const paying = () => false;                      // shooting around alone pays nothing. Turn on when matchmaking finds real opponents
+const paying = () => foe.on;                     // only games against an opponent pay, not shooting around alone
 function earn(points, extra = 0) {               // a bucket in a real game pays rep and coins
   if (quiet || !paying() || mode !== 'play' || state !== 'play') return;
   const amount = Math.round((points * 10 + extra) * (take.left ? 1.5 : 1)), before = rank(), level = legendLevel();
@@ -1705,21 +1719,25 @@ function runDemo(dt) {
 }
 
 function canDunk() {
-  return ball.held && player.y < FLOOR - 95 + (tall() - 1) * 150 && toHoop().far < 31 + dunkRange() + 10 * badge('Rise Up') && player.x < RIM.right;
+  return ball.held && !(foe.on && match.clear === who) && player.y < FLOOR - 95 + (tall() - 1) * 150 && toHoop().far < 31 + dunkRange() + 10 * badge('Rise Up') && player.x < RIM.right;
 }
 function dunk() {
-  shots++; grindUp('Rise Up');
+  shots++; ball.by = who;
+  if (rejected(0.45)) { ball.held = false; player.dunk = null; return; }
+  grindUp('Rise Up');
   player.charging = false; player.armsUp = 0.4; faceHoop(); player.emoteNext = false; ball.green = false;
   ball.held = false; ball.live = true; ball.points = 2; ball.cooldown = 0.5; ball.sure = false; ball.call = '';
   ball.x = HOOP_X; ball.z = 0; ball.y = RIM.y + 2; ball.vx = ball.vz = 0; ball.vy = 500;
   made(player.dunk ? `${player.dunk.name.toUpperCase()} DUNK! +2` : 'SLAM DUNK! +2');
 }
 function made(text) {
+  if (foe.on) afterBasket(ball.by);
+  if (ball.by === 2) { ball.live = false; netSwing = 1; streak = 0; foe.score += ball.points; shout(`${foe.name}: ${text}`, '#ff8a8a'); return finish(); }
   makes++;
   feedTakeover(ball.green ? 0.34 : 0.26);
   score += ball.points; earn(ball.points, ball.green ? 15 : 0);
   if (mode === 'play' && state === 'play' && score > best) { best = score; try { localStorage.setItem('hoops-best', best); } catch {} }
-  streak++; ball.live = false; netSwing = 1;
+  streak++; ball.live = false; netSwing = 1; if (foe.on) finish();
   if (ball.green && atHoop()) { hoopFx = { age: 0, streak: Math.min(5, streak) }; if (!atHead()) playFx(greenSound()); }
   say(streak >= 3 ? `${text}  ${streak} in a row!` : text, streak >= 3 ? '#ffb03a' : '#7dffa8');
   beep(880, 0.15); if (!quiet) setTimeout(() => beep(1175, 0.25), 90);
@@ -1925,7 +1943,7 @@ function clipNow() {
   const p = player, m = MY_DRIBBLE, n = m.frames.length, t = (p.beat / Math.PI * n - 0.5) % n, u = (t + n) % n, i = Math.floor(u), a = m.frames[i % n], b = m.frames[(i + 1) % n];
   const e = p.clipHand, long = armLength(), v = a.map((q, k) => q + (b[k] - q) * (u - i)), at = (k, g) => [v[k] * g, v[k + 1] * g, v[k + 2] * g * e];
   const chest = side => [Math.sin(m.lean) * 41, m.hip + Math.cos(m.lean) * 41, side * 16 * girth() * bodyType().chest], top = chest(e);
-  return { e, hand: V.add(top, V.add(at(0, long), [0, 5.5, 0])), elbow: at(3, 1), fingers: at(6, 1), other: V.add(chest(-e), [17 + v[12], -29 + (v[13] + 50) * 3, (v[14] + 20) * e - 9 * e]),      // the free arm guards the ball
+  return { e, hand: V.add(top, V.add(at(0, long), [0, -2.5, 0])), elbow: at(3, 1), fingers: at(6, 1), other: V.add(chest(-e), [17 + v[12], -37 + (v[13] + 50) * 3, (v[14] + 20) * e - 9 * e]),      // the free arm guards the ball
     ball: [top[0] + v[9] * long, v[10] + (long - 1) * v[1] * clamp((v[10] - 40) / 20, 0, 1), top[2] + v[11] * long * e] };
 }
 function stepClip(dt) {                          // standing still plays it in full, running fades it out
@@ -1968,7 +1986,7 @@ function holdBall() {
 }
 
 function step(dt) {
-  const p = player, keys = quiet ? demo.keys : window_keys;
+  const p = player, keys = who === 2 ? foe.brain.keys : quiet ? demo.keys : window_keys;
   stepClip(dt); stepFlow(dt);
   if (!p.charging) p.sinceMove = p.move || p.step ? 0 : p.sinceMove + dt;
   if (!p.move && !(p.hang > 0.25)) p.beat += dt * (dribbling().rate + (Math.PI / MY_DRIBBLE.time - dribbling().rate) * p.clip);
@@ -1978,7 +1996,8 @@ function step(dt) {
   const phi = camera() === 'Side' ? 0 : cam ? cam.phi : Math.PI / 2, side = camera() === 'Side';
   let [mx, mz, hard] = steer();
   const moving = hard > 0.05;
-  let pace = runSpeed() * (p.sinceMove < 0.6 ? 1 + 0.05 * badge('Lightning Launch') : 1) * (p.charging ? 0.55 : sprinting() ? 1.28 : 1);
+  let pace = runSpeed() * (p.sinceMove < 0.6 ? 1 + 0.05 * badge('Lightning Launch') : 1) * (p.charging ? 0.55 : sprinting() ? 1.28 : 1) * (p.stun > 0 ? 0.25 : 1);
+  p.stun = Math.max(0, p.stun - dt); p.stealWait = Math.max(0, p.stealWait - dt); p.reach = Math.max(0, p.reach - dt);
   if (p.sinceMove > 0.3 && p.sinceMove < 0.6 && moving && sprinting() && ball.held) grindUp('Lightning Launch');
   const flexAge = landing === 'guns out' && p.emote > 0 ? EMOTE_TIME - p.emote : 0;
   if (flexAge > TURN_START + TURN_TIME / 2) {              // turn away from the hoop and show it to the camera...
@@ -2001,6 +2020,7 @@ function step(dt) {
   if (p.move) stepMove(dt);
   p.x = clamp(p.x + p.vx * dt, is3() ? COURT.left + 20 : 30, W - 40); p.z = clamp(p.z + p.vz * dt, -COURT.half + 12, COURT.half - 12);
   if (moving && !p.step && !p.move && !(p.hang > 0.3) && !p.charging && !p.armsUp && !p.emote) { p.aim = heading(mx, mz); if (Math.abs(mx) > 0.05) p.face = Math.sign(mx); }
+  if (guarding() && !p.dunk && p.y >= FLOOR && !(sprinting() && moving)) { const o = other(), ox = o.x - p.x, oz = o.z - p.z; if (Math.hypot(ox, oz) < 330) { p.aim = heading(ox, oz); p.face = Math.sign(ox) || 1; } }      // slide with him
   p.run += Math.hypot(p.vx, p.vz) * dt * 0.045;
   if (!(p.move && p.move.spin) && !(p.step && p.stepKind.spin)) p.yaw += Math.atan2(Math.sin(p.aim - p.yaw), Math.cos(p.aim - p.yaw)) * Math.min(1, dt * 13);     // shortest way around
   if (is3()) moveCamera(dt);
@@ -2033,33 +2053,203 @@ function step(dt) {
   settle(dt);
 }
 function settle(dt) {                            // the ball, the messages and the clock
-  if (!quiet) stepAura(dt);
+  if (!quiet && who === 1) stepAura(dt);
   const p = player;
-  ball.cooldown = Math.max(0, ball.cooldown - dt);
-  if (!quiet) take.left = Math.max(0, take.left - dt);
+  if (who === 1) ball.cooldown = Math.max(0, ball.cooldown - dt);
+  if (!quiet && who === 1) take.left = Math.max(0, take.left - dt);
   if (ball.held) {
     holdBall();
-  } else {
-    stepBall(dt);
+  } else if (!ball.heldBy) {
+    if (who === 1) stepBall(dt);
+    if (foe.on && who === 1 && ball.live && ball.vy > 0 && ball.y > RIM.y + 24) { ball.live = false; streak = 0; feedTakeover(-0.15); }      // it missed: go get the rebound
     ball.dead = ball.live ? 0 : ball.dead + dt;
     if (mode !== 'play' && ball.dead > 0.6 && !p.emote && !p.emoteNext && !p.armsUp) {
       ball.held = true; ball.green = false; ball.dead = 0;          // practice: ball comes right back
     }
-    if (!ball.live && !ball.cooldown && Math.hypot(ball.x - p.x, ball.z - p.z) < (30 + build.rebound * 0.2) * (hot('Glass Cleaner') ? 2.2 : 1) * (1 + 0.14 * badge('Rebound Chaser')) &&
+    if (!ball.live && !ball.cooldown && !(foe.on && match.pause > 0) && Math.hypot(ball.x - p.x, ball.z - p.z) < (30 + build.rebound * 0.2) * (hot('Glass Cleaner') ? 2.2 : 1) * (1 + 0.14 * badge('Rebound Chaser')) &&
         ball.y > p.y - 170 * tall() && ball.y < p.y + 5) {
       grindUp('Rebound Chaser');
-      ball.held = true; ball.green = false;
+      ball.held = true; ball.green = false; if (foe.on) tookIt();
     }
   }
+  if (who === 2) return;
 
   trackBall(); if (hoopFx && (hoopFx.age += dt) > HOOP_TIME) hoopFx = null; feedback.life = Math.max(0, feedback.life - dt);
   message.life = Math.max(0, message.life - dt); badgePop.life = Math.max(0, badgePop.life - dt);
   netSwing = Math.max(0, netSwing - dt * 2);
   if (clockOn()) timeLeft = Math.max(0, timeLeft - dt);
-  if (clockOn() && timeLeft === 0 && !ball.live) {           // a shot in the air at the buzzer still counts
+  if (clockOn() && timeLeft === 0 && !ball.live && state === 'play') {           // a shot in the air at the buzzer still counts
     state = 'over'; p.charging = false;
     beep(150, 0.7, 'sawtooth');
   }
+}
+
+// ---------- The AI opponent ----------
+// It has its own build, look and animations, and only ever does what you can do: steer, sprint, jump, press shoot, press a dribble move
+const WIN_AT = 21, match = { clear: 0, pause: 0, next: 1 };
+const foe = { on: false, name: '', ovr: 80, score: 0, build: { ...STOCK }, cfg: {}, landing: 'none', player: newPlayer(470), me: null, mine: build, look: [null, '', '', 0, '', null, null], brain: null };
+const FOE_NAMES = ['Dre', 'Marcus', 'Tez', 'Jaylen', 'Big Mike', 'Kobi', 'Rico', 'Smooth', 'Deuce', 'Tank', 'Malik', 'Ace', 'Zo', 'Trey', 'Nate', 'Pooh', 'Quan', 'Slim', 'Juice', 'Cam', 'Bones', 'Flash', 'Duke', 'Ty'];
+const any = list => list[Math.floor(Math.random() * list.length)], between = (a, b) => a + Math.random() * (b - a);
+const newBrain = () => ({ steer: [0, 0, 0], sprint: false, keys: { Space: false }, hold: 0, next: 0.4, plan: '', side: 1, stuck: 0, moveWait: 0.5, release: 1, seen: [], react: 0.2, jumped: false, poke: 1, saw: null, pull: false });
+const SWAP = [...WEAR, ...FACE_KEYS, 'ears', 'jumper', 'dribble', 'move', 'stepback', 'dunk', 'green'];
+function asFoe(run) {                            // everything inside happens as the AI
+  if (who === 2) return run();
+  const mine = { ...build }, myCfg = {}, keepGoat = goat, keepFx = hoopFx, myLanding = landing, look = [bodySkin, bodyKey, bodySize, bodyBuilt, headKey, headData, headIndex];
+  for (const k of SWAP) { myCfg[k] = cfg[k]; cfg[k] = foe.cfg[k]; }
+  foe.me = player; foe.mine = mine; player = foe.player; Object.assign(build, foe.build); landing = foe.landing;
+  [bodySkin, bodyKey, bodySize, bodyBuilt, headKey, headData, headIndex] = foe.look; who = 2;
+  try { return run(); } finally {
+    who = 1; foe.look = [bodySkin, bodyKey, bodySize, bodyBuilt, headKey, headData, headIndex]; [bodySkin, bodyKey, bodySize, bodyBuilt, headKey, headData, headIndex] = look;
+    foe.player = player; player = foe.me; Object.assign(build, mine); Object.assign(cfg, myCfg); landing = myLanding; goat = keepGoat; hoopFx = keepFx;
+  }
+}
+function randomBuild(ovr) {                      // a real build: body first, then points where its pie chart puts them
+  const pos = any(Object.keys(POSITIONS)), [lo, hi] = POSITIONS[pos], height = Math.round(between(lo, hi)), big = pos === 'C' || pos === 'PF';
+  const skill = any(big ? ['Finisher', 'Glass Cleaner', 'Inside-Out', 'Lockdown', 'All-Around', 'Slasher'] : ['Shot Creator', 'Pure Shooter', 'Playmaker', 'Slasher', '3 and D', 'Lockdown', 'All-Around', 'Inside-Out']);
+  return as({ ...NEW_BUILD, pos, height, skill, frame: any(Object.keys(BODY_PIES)), body: any(Object.keys(BODY_TYPES)), wing: height + Math.round(between(1, 7)), top: null }, () => {
+    build.weight = Math.round(idealWeight() * between(0.92, big ? 1.25 : 1.12));
+    for (const k of RATING_KEYS) build[k] = Math.min(limits(k)[1], Math.round(between(26, 34)));
+    fixBuild(); fixTakeover();
+    const want = Math.round(450 + (ovr - 60) * (POINTS - 450) / 39), weight = k => Math.max(4, share(k) || 0) ** 1.35;
+    for (let n = 0; n < 9000 && pointsUsed() < want; n++) { const open = RATING_KEYS.filter(k => build[k] < limits(k)[1]); if (!open.length) break; let q = Math.random() * open.reduce((s, k) => s + weight(k), 0); build[open.find(k => (q -= weight(k)) <= 0) || open[0]]++; }
+    for (let n = 0; pointsUsed() > want && n < 999; n++) { const k = any(RATING_KEYS); if (build[k] > 30) build[k]--; }
+    return { ...build };
+  });
+}
+function newFoe() {
+  const target = Math.round(between(75, 85)), b = foe.build = randomBuild(target); foe.ovr = as(b, overall); foe.look = [null, '', '', 0, '', null, null];
+  let name; do name = any(FOE_NAMES); while (name === foe.name); foe.name = name;
+  const c = foe.cfg = Object.fromEntries(SWAP.map(k => [k, any(CHOICES[k])]));
+  const simple = names => names.filter(n => !/Godz|Crown|Pharaoh/.test(n));
+  c.hat = Math.random() < 0.55 ? 'None' : any(simple(CHOICES.hat)); c.neck = any(['None', 'None', 'Gold Chain', 'Dog Tags']); c.tattoos = any(['None', 'None', 'Rose Tats', 'Spread of Darkness', 'Half Rose Half Black']);
+  do { c.shirt = any(Math.random() < 0.5 ? CLASSICS.shirt : CHOICES.shirt); } while (c.shirt === cfg.shirt); do { c.pants = any(simple(Math.random() < 0.5 ? CLASSICS.pants : CHOICES.pants)); } while (c.pants === cfg.pants);
+  do { c.shoes = any(['White Sneakers', 'Red & White', 'Royal Blue', 'All Black', 'Volt', 'Black & Red', '90s Runners', 'Gold Sneakers']); } while (c.shoes === cfg.shoes);
+  do { c.hair = any(CHOICES.hair); } while (c.hair === cfg.hair); c.green = 'Small'; c.dribble = any(CHOICES.dribble.filter(n => n !== cfg.dribble));
+  for (const key of ['jumper', 'dunk']) { const ok = CHOICES[key].filter(n => !as(b, () => missing(key, n))); c[key] = any(ok.length ? ok : CHOICES[key]); }
+  foe.landing = any(['none', 'none', 'guns out', 'windmill']);
+}
+const other = () => who === 1 ? foe.player : foe.me, rival = () => who === 1 ? foe.build : foe.mine;
+const guarding = () => foe.on && state !== 'menu' && ball.heldBy > 0 && ball.heldBy !== who;
+const apart = () => Math.hypot(other().x - player.x, other().z - player.z);
+function shout(text, color) { message = { text, color, life: 1.3 }; }
+function contest() {                             // 0 = wide open, 1 = a hand in the face
+  if (!foe.on || !other()) return 0;
+  const p = player, o = other(), d = apart(), h = toHoop(), ahead = d > 1 ? ((o.x - p.x) * h.x + (o.z - p.z) * h.z) / d : 1, r = rival();
+  return clamp((135 - d) / 80, 0, 1) * clamp(0.6 + 0.5 * ahead, 0.15, 1) * (o.y < FLOOR - 18 ? 1 : 0.6) * (o.stun > 0 ? 0.3 : 1) * (0.55 + 0.45 * (h.far < 170 ? Math.max(r.interior, r.block) : r.perimeter) / 99);
+}
+function rejected(ease2) {                       // a block: he has to be in the air, close and in front
+  if (!foe.on) return false;
+  const p = player, o = other(), h = toHoop(), d = apart(), r = rival(); if (d > 72 || o.y > FLOOR - 22 || o.dunk || (d > 24 && (o.x - p.x) * h.x + (o.z - p.z) * h.z < -0.2 * d)) return false;
+  if (Math.random() > clamp(0.28 + (r.block - 50) * 0.009 + (r.height - build.height) * 0.03, 0.05, 0.85) * ease2) return false;
+  const a = Math.random() - 0.5; ball.heldBy = 0; ball.live = false; ball.green = ball.sure = false; ball.cooldown = 0.4; ball.vx = -h.x * 270 - h.z * a * 260; ball.vz = -h.z * 270 + h.x * a * 260; ball.vy = -170; if (who === 1) goat = null; player.emoteNext = false;
+  shout(who === 1 ? `BLOCKED by ${foe.name}!` : 'BLOCK!', who === 1 ? '#ff8a8a' : '#7dffa8'); beep(150, 0.15, 'square');
+  if (who === 2 && take.left <= 0 && foe.mine.takeover) take.meter = clamp(take.meter + 0.15, 0, 1);
+  return true;
+}
+function mustClear() {
+  if (!foe.on || match.clear !== who || !ball.held) return false;
+  if (who === 1) beep(140, 0.12, 'sawtooth'); return true;
+}
+function tookIt() {                              // rebound or loose ball
+  if (ball.last !== who) match.clear = isThree() ? 0 : who;
+  ball.last = who; ball.by = who; if (who === 2) Object.assign(foe.brain, { hold: 0, next: 0.2, plan: '' });
+}
+function trySteal() {
+  const p = player, o = other(); if (!foe.on || p.stealWait > 0 || p.stun > 0 || p.y < FLOOR || match.pause > 0) return;
+  p.stealWait = 0.8; p.reach = 0.28; beep(260, 0.04, 'triangle');
+  if (ball.heldBy !== 3 - who || apart() > 78 || o.dunk || o.y < FLOOR) return;
+  const r = rival(), chance = clamp(0.17 + (build.steal - r.handles) * 0.004 + (o.move ? 0.08 : 0), 0.04, 0.45) * (who === 2 ? 0.6 : 1);
+  if (Math.random() > chance) { p.stun = 0.35; return; }
+  Object.assign(o, { move: null, queue: [], charging: false, step: 0, hang: 0, stun: 0.3 }); ball.heldBy = who; ball.last = ball.by = who; ball.live = ball.green = false; match.clear = isThree() ? 0 : who; p.beat = 0; p.stealWait = 0.3;
+  if (who === 2) Object.assign(foe.brain, { hold: 0, next: 0.2, plan: '' });
+  shout(who === 1 ? 'STEAL!' : `${foe.name} stole it!`, who === 1 ? '#7dffa8' : '#ff8a8a'); beep(700, 0.09);
+}
+function afterBasket(by) { match.pause = 1.7; match.next = 3 - by; }
+function finish() { if (score >= WIN_AT || foe.score >= WIN_AT) { state = 'over'; player.charging = false; beep(score > foe.score ? 880 : 180, 0.5, 'triangle'); } }
+function checkBall(to) {                         // both back to the top, ball to whoever got scored on
+  const has = newPlayer(362), guard = newPlayer(462); has.aim = has.yaw = heading(1, 0); guard.aim = guard.yaw = heading(-1, 0); guard.face = -1;
+  const keep = player.emote; player = to === 1 ? has : guard; foe.player = to === 1 ? guard : has; if (keep > 0.5 && to === 2) player.emote = 0;
+  ball = newBall(); ball.heldBy = ball.by = ball.last = to; ball.x = 385; match.clear = 0; match.pause = 0; foe.brain = newBrain(); foe.brain.next = 0.8;
+}
+function tipOff() { foe.score = 0; foe.brain = newBrain(); checkBall(1); }
+function stepFoe(dt) {
+  if (state !== 'play') return;
+  if (match.pause > 0 && (match.pause -= dt) <= 0) checkBall(match.next);
+  if (match.clear === 1 && ball.heldBy === 1 && isThree()) match.clear = 0;
+  asFoe(() => { if (match.clear === 2 && ball.held && isThree()) match.clear = 0; think(dt); step(dt); });
+  const a = player, b = foe.player, dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || 1, room = 36;      // bodies don't pass through each other
+  if (d < room && !a.dunk && !b.dunk && Math.abs(a.y - b.y) < 60) {
+    const push = room - d, mine = clamp(0.5 + (foe.build.strength - build.strength) * 0.006, 0.2, 0.8), nx = dx / d, nz = dz / d;
+    a.x -= nx * push * mine; a.z -= nz * push * mine; b.x += nx * push * (1 - mine); b.z += nz * push * (1 - mine);
+  }
+}
+
+// What it decides. Runs as the AI, so player is the AI and other() is you
+function makeChance() {
+  const h = toHoop(), three = isThree(), rating = three ? build.three : h.far < CLOSE ? build.close : build.mid, base = three ? 0.1 + 0.46 * (rating - 25) / 74 : 0.24 + 0.46 * (rating - 25) / 74;
+  return clamp((base - (three ? Math.max(0, h.far - 500) * 0.0022 : 0)) * (1 - 0.7 * contest()), 0.02, 0.8);
+}
+function think(dt) {
+  const p = player, b = foe.brain, o = other(), h = toHoop();
+  const go = (x, z, sprint, close = 12) => { const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); b.steer = d < close ? [0, 0, 0] : [dx / d, dz / d, Math.min(1, 0.35 + d / 60)]; b.sprint = sprint; };
+  b.keys.Space = false; b.seen.push([o.x, o.z]); if (b.seen.length > 100) b.seen.shift();
+  if (match.pause > 0) { b.steer = [0, 0, 0]; return; }
+  if (p.charging) { b.steer = [0, 0, 0]; if (p.charge >= b.release) shoot(); return; }
+  if (p.dunk) return;
+  if (ball.held) return attackHoop(dt, go, h);
+  if (!ball.heldBy) {                            // loose: read where it's going and get there
+    if (ball.live) { if (ball.by === 2 && build.rebound < 55) go(HOOP_X - 190, p.z * 0.5, false); else go(HOOP_X - 80, clamp(p.z, -60, 60), true); return; }
+    const t = clamp((FLOOR - ball.y) / 420, 0, 0.6); return go(ball.x + ball.vx * t, clamp(ball.z + ball.vz * t, -COURT.half + 20, COURT.half - 20), true, 4);
+  }
+  guardHim(dt, go);
+}
+function pullUp(p, b) {
+  const good = Math.random() < makeChance(); startShot(); if (!p.charging) return;
+  b.release = good ? PERFECT : Math.random() < 0.5 ? PERFECT - between(0.14, 0.24) : PERFECT + between(0.1, 0.17); b.plan = '';
+}
+function attackHoop(dt, go, h) {
+  const p = player, b = foe.brain, o = other(), d = apart(), ahead = ((o.x - p.x) * h.x + (o.z - p.z) * h.z) / (d || 1), inFront = ahead > 0.35 && d < 135;
+  b.hold += dt; b.next -= dt; b.moveWait -= dt;
+  if (match.clear === 2) {                       // take it back first
+    const a = clamp(Math.atan2(p.z, p.x - HOOP_X), -Math.PI, Math.PI), turn = Math.abs(a) < 2.2 ? Math.sign(a || 1) * 2.3 : a; b.hold = 0;
+    return go(HOOP_X + Math.cos(turn) * 490, Math.sin(turn) * 490, true, 1);
+  }
+  if (p.step > 0) { b.steer = [0, 0, 0]; if (b.pull && p.step < 0.1) { b.pull = false; pullUp(p, b); } return; }
+  if (p.move) return;
+  if (b.pull) { b.pull = false; if (h.far > 120) return pullUp(p, b); }
+  if (b.next <= 0) {
+    b.next = between(0.22, 0.5);
+    const three = isThree(), value = makeChance() * (three ? 3 : 2), rim = (build.layup + build.dunk) / 2, drive = (0.5 + rim * 0.008) * (inFront ? 0.72 : 1.05) - clamp((Math.max(build.three, build.mid) - 68) * 0.016, 0, 0.45), rush = b.hold * 0.055;
+    if (h.far > 115 && value > Math.max(0.62, drive + 0.12) - rush + Math.random() * 0.25 && b.hold > 0.5) return pullUp(p, b);
+    if (inFront && b.moveWait <= 0 && h.far > 150 && Math.random() < 0.45 + build.handles * 0.005) {
+      const skill = build.handles, pool = ['Crossover', 'Between the Legs', 'Hesitation', ...(skill > 60 ? ['Behind the Back', 'In and Out', 'Spin Move'] : []), ...(skill > 74 ? ['Curry Cross', 'Snatch Back', 'Pippen Wrap', 'Shammgod'] : [])];
+      b.moveWait = between(0.7, 1.7) - skill * 0.005; b.steer = [h.x * 0.6, h.z * 0.6, 0.6]; dribbleMove(any(pool), Math.random() < 0.5);
+      if (Math.random() < 0.2 + Math.max(0, build.three - 65) * 0.012 && Math.max(build.three, build.mid) > 62) b.pull = true; b.plan = 'drive'; b.side = -b.side; b.stuck = 0; return;
+    }
+    if (inFront && h.far > 170 && h.far < 560 && Math.random() < 0.12 && build.mid > 60) { b.pull = true; b.steer = [0, 0, 0]; return stepBack(); }
+    if (!b.plan || b.hold > 5) b.plan = Math.random() < clamp(0.35 + rim * 0.006 + rush - (inFront ? 0.15 : 0) - Math.max(0, build.three - 70) * 0.014, 0.15, 0.97) ? 'drive' : 'probe';
+  }
+  if (b.plan === 'drive') {
+    b.stuck += inFront && d < 60 ? dt : -dt * 0.5; b.stuck = Math.max(0, b.stuck);
+    if (b.stuck > 1.1) { b.stuck = 0; b.plan = ''; if (Math.random() < 0.6 && h.far > 130) { b.pull = true; b.steer = [0, 0, 0]; return stepBack(); } b.side = -b.side; }
+    const swing = inFront && h.far > 90 ? 85 * b.side : 0; go(HOOP_X - h.x * 20 - h.z * swing - (swing ? h.x * h.far * 0.5 : 0), -h.z * 20 + h.x * swing - (swing ? h.z * h.far * 0.5 : 0), true, 1);
+    const slam = build.dunk > 66 && h.far < 92 + dunkRange() * 0.8 && contest() < 0.75;
+    if (slam || h.far < 125 || (h.far < 200 && inFront && build.layup > 75)) attack({ sprint: slam });
+  } else {                                       // feel him out around the arc
+    const a = Math.atan2(p.z, p.x - HOOP_X) + b.side * 0.25, far = Math.max(COURT.arc + 26, 0); go(HOOP_X + Math.cos(a) * far, clamp(Math.sin(a) * far, -560, 560), false, 1); b.steer[2] = 0.45;
+    if (Math.random() < dt * 0.8) b.side = -b.side;
+  }
+}
+function guardHim(dt, go) {
+  const p = player, b = foe.brain, o = other(), lag = Math.round(clamp(0.36 - build.perimeter * 0.0026, 0.08, 0.3) * 240), [sx, sz] = b.seen[Math.max(0, b.seen.length - 1 - lag)];
+  const hx = HOOP_X - sx, hz = -sz, far = Math.hypot(hx, hz) || 1, d = apart(), up = o.charging, gap = up ? 34 : far > COURT.arc + 90 ? 120 : far > 200 ? 64 : 44;
+  go(sx + hx / far * Math.min(gap, far * 0.7), sz + hz / far * Math.min(gap, far * 0.7), d > 105 || up || far < 200, 7);
+  if (o.move && o.move !== b.saw) {              // a good enough move can leave him standing there
+    b.saw = o.move; if (d < 115 && Math.random() < clamp((foe.mine.handles - build.perimeter + 22) / 210, 0.03, 0.32)) { p.stun = 0.75; shout('ANKLES!', '#ffd24a'); }
+  } else if (!o.move) b.saw = null;
+  if (up || o.dunk) { b.react -= dt; if (b.react <= 0 && !b.jumped && d < 125 && (o.dunk || o.charge > 0.25)) { b.jumped = true; if (Math.random() < 0.55 + build.block * 0.004) b.keys.Space = true; } }
+  else { b.react = clamp(between(0.12, 0.34) - build.block * 0.001, 0.05, 0.3); b.jumped = false; }
+  b.poke -= dt; if (b.poke <= 0 && d < 66 && !up) { b.poke = between(1.1, 2.8) - build.steal * 0.006; if (Math.random() < 0.5) trySteal(); }
 }
 
 // ---------- Drawing ----------
@@ -2401,6 +2591,16 @@ function pose3() {
     const b = ball.held ? inHand : [24, 168, 0];
     for (const side of [1, -1]) { pose.hands[side] = V.add(b, [-3, -6, side * 14]); pose.elbows[side] = [0.4, -0.5, side]; }
     pose.fist = { 1: 0.05, '-1': 0.05 };
+  } else if (foe.on && !ball.held && air) {        // up to contest: both hands high
+    for (const side of [1, -1]) { pose.hands[side] = [15, 178, side * 13]; pose.elbows[side] = [0.3, -0.3, side]; pose.fist[side] = 0.05; }
+  } else if (guarding()) {                         // defense: wide base, low, arms out
+    const o = other(), w = clamp(1.7 - Math.hypot(o.x - p.x, o.z - p.z) / 230, 0, 1) * (1 - moving * 0.35), sh = Math.sin(performance.now() / 170) * 3, poke = p.reach > 0 ? Math.sin(p.reach / 0.28 * Math.PI) : 0, up = o.charging ? 1 : 0;
+    pose.hip[1] -= 12 * w; pose.lean += 0.26 * w; pose.nod = pose.lean * 0.3;
+    for (const q of [1, -1]) {
+      const foot = pose.feet[q]; foot.p = V.mix(foot.p, [q * 5 + foot.p[0] * 0.6, foot.p[1], q * 31 * (0.5 + wide / 2)], w); foot.turn = q * 0.45 * w; foot.knee = V.mix([1, 0.1, q * 0.16], [0.8, 0.1, q * 0.8], w);
+      pose.hands[q] = V.mix(pose.hands[q], [24 + q * sh, (q === near ? 112 : 88) + up * 58 + sh, q * (46 - up * 22)], w); pose.elbows[q] = [-0.4, -0.7, q * 0.7]; pose.fist[q] = 0.08;
+    }
+    if (poke) pose.hands[near] = V.mix(pose.hands[near], [50, 72, near * 6], poke);
   } else if (ball.held) {                         // dribble: a hand follows the ball on its side of the body
     const b = inHand, d = dribbling(), still = 1 - moving * 0.6, wideOut = p.move || p.hang > 0, top = (wideOut ? 80 : BALL_R + d.high) + 14, busy = d.cross > 0 || wideOut;
     if (p.move?.arc) switchHands(pose, p.move, b, wide);
@@ -2412,12 +2612,13 @@ function pose3() {
       else if (busy && still > 0.6) { pose.hands[e] = [p.move && p.move.via < 0 ? -6 : 18, top - 8, e * 23 * wide]; pose.elbows[e] = [-0.8, -0.2, e * 0.8]; pose.fist[e] = 0.15; }
     }
     if (!wideOut && !air) {                        // low and wide, one foot ahead, chest over the knees, off arm up as a guard
-      const g = d.st, w = 1 - moving * 0.45, set = 1 - moving, e = near, beat = Math.sin(p.beat * 2) * 1.4;
-      pose.hip[1] -= (g.drop + beat) * w; pose.hip[0] -= g.lean * 9 * w; pose.lean += g.lean * w; pose.nod = pose.lean * 0.3;
+      const g = d.st, w = 1 - moving * 0.45, set = 1 - moving, e = near, beat = Math.sin(p.beat * 2) * g.bob, shift = Math.sin(p.beat * (d.cross === 1 ? 1 : 0.5)) * g.sway * set;
+      pose.hip[1] -= (g.drop + beat) * w; pose.hip[0] -= g.lean * 9 * w; pose.hip[2] += shift; pose.lean += g.lean * w; pose.nod = pose.lean * 0.3;
       pose.roll = (pose.roll || 0) - g.rock * e * (0.5 + 0.5 * Math.cos(p.beat)) * w; pose.twist = (pose.twist || 0) + 0.13 * e * set;
       for (const q of [1, -1]) {
-        const foot = pose.feet[q]; foot.p = V.mix(foot.p, [q === e ? -g.ahead : g.ahead, 0, q * g.apart * (0.5 + wide / 2)], set);
-        foot.turn = q * 0.38 * set; foot.knee = V.mix([1, 0.1, q * 0.16], [1, 0.1, q * 0.5], set);
+        const foot = pose.feet[q]; const tap = q === e ? 0 : Math.max(0, Math.sin(p.beat)) * g.tap;
+        foot.p = V.mix(foot.p, [(q === e ? -g.ahead : g.ahead) + tap * 0.6, tap, q * g.apart * (0.5 + wide / 2)], set);
+        foot.turn = q * 0.52 * set; foot.knee = V.mix([1, 0.1, q * 0.16], [0.75, 0.1, q * 0.85], set);
       }
       const free = -e; if (Math.abs(b[2]) > 6 || !d.cross) { pose.hands[free] = V.mix(pose.hands[free], [g.off[0] + g.lean * 14, g.off[1], free * g.off[2] * wide], w); pose.elbows[free] = [-0.8, 0.05, free * 0.9]; pose.fist[free] = 0.2; }
     }
@@ -2434,7 +2635,7 @@ function pose3() {
     pose.roll = (pose.roll || 0) * (1 - w) + g[0] * w; pose.twist = (pose.twist || 0) * (1 - w) + g[3] * w;
     [1, -1].forEach((side, i) => {
       const foot = pose.feet[side], q = 4 + i * 3;
-      foot.p = V.mix(foot.p, [g[q], g[q + 1], g[q + 2]], w); foot.pitch = foot.pitch * (1 - w) + g[q + 1] * 0.05 * w; foot.turn = side * 0.3 * w; foot.knee = V.mix([1, 0.1, side * 0.16], [1, 0.1, side * 0.45], w);
+      foot.p = V.mix(foot.p, [g[q], g[q + 1], g[q + 2]], w); foot.pitch = foot.pitch * (1 - w) + g[q + 1] * 0.05 * w; foot.turn = side * 0.46 * w; foot.knee = V.mix([1, 0.1, side * 0.16], [0.8, 0.1, side * 0.75], w);
     });
   }
   if (p.clip > 0 && !p.act && !air && !spin && ball.held) {          // your own dribble: low, wide stance
@@ -2512,7 +2713,7 @@ function buildHead() {
     const L = R + 0.13;
     for (const lid of [1, -1]) surface(9, 19, false, (i, j) => {
       const a = (j / 18 * 2 - 1) * 1.06, x = a * 1.5, open = Math.sqrt(Math.max(0, 1 - a * a));
-      const edge = lid > 0 ? 0.3 * wideEye * open ** 1.1 + a * e * 0.12 : -0.31 * wideEye * open ** 1.3 + a * e * 0.12, y = edge + (lid * 1.62 - edge) * (i / 8) ** 1.2;
+      const edge = lid > 0 ? 0.25 * wideEye * open ** 1.1 + a * e * 0.14 : -0.36 * wideEye * open ** 1.3 + a * e * 0.14, y = edge + (lid * 1.62 - edge) * (i / 8) ** 1.2;
       const r = L + (lid > 0 ? 0.1 * Math.sin(Math.min(1, i / 3) * Math.PI) : 0), z = Math.sqrt(Math.max(0.02, r * r - x * x - y * y));
       return at(C[0] + z - (i === 0 ? 0.1 : 0), C[1] + y, C[2] + x);
     }, i => i === 0 ? mat('#1a0f0b', 0.1) : i === 1 && lid > 0 ? mat(shade(skinTone(), 0.55), 0.2, 0.3) : i < 3 ? mat(shade(skinTone(), 0.84), 0.3, 0.3) : skin);
@@ -2523,6 +2724,7 @@ function buildHead() {
       return at(-1 - s * 0.35 + c * q * 1.75 * lobe - 0.2, -0.7 + s * q * 3.1, e * (6.95 + rim - c * q * 0.75));
     }, i => i < 4 ? mat(shade(skinTone(), 0.62), 0.2, 0.3) : skin);
   }
+  earrings();
   if (BEARDS[cfg.beard]) {                         // a shell over the jaw that dips under the skin where there's no beard
     const n = fine ? 54 : 26, m = fine ? 88 : 44, thick = BEARDS[cfg.beard].thick;
     surface(n, m + 1, false, (i, j) => {
@@ -2536,23 +2738,23 @@ function buildHead() {
     }, () => HAIR3);
   }
   if (cfg.hat !== 'Godz Pharaoh') {               // clean hairline, shorter at the sides
-    const n = fine ? 40 : 20, m = fine ? 104 : 52, big = cfg.hair === 'Big Afro', fro = big || cfg.hair === 'Short Fro', fade = cfg.hair === 'Skin Fade', rows = cfg.hair.includes('Braids'), waves = cfg.hair === 'Waves', covered = COVERS.includes(cfg.hat);
+    const n = fine ? 40 : 20, m = fine ? 168 : 80, big = cfg.hair === 'Big Afro', fro = big || cfg.hair === 'Short Fro', fade = cfg.hair === 'Skin Fade', rows = cfg.hair.includes('Braids'), free = cfg.hair === 'Freeform Dreads', waves = cfg.hair === 'Waves', covered = COVERS.includes(cfg.hat);
     surface(n, m, true, (i, j) => {
       const t = j / m * Math.PI * 2, s = Math.sin(t), c = Math.abs(Math.cos(t));
-      const start = s > 0 ? 10.02 - clamp((c - 0.72) / 0.2, 0, 1) * 2.7 - clamp((c - 0.95) / 0.05, 0, 1) * 0.6 : 6.7 - Math.min(1, -s * 1.6) * 1.8;
+      const start = s > 0 ? 10.02 - clamp((c - 0.8) / 0.035, 0, 1) * 1.95 - clamp((c - 0.88) / 0.07, 0, 1) * 1.35 : 6.7 - Math.min(1, -s * 1.6) * 1.8;
       let k = i / (n - 1);
       if (fade && s > 0) {                         // the fade is only on the sides; the front is a sharp line
         const line = 1 - clamp((c - 0.55) / 0.3, 0, 1), quick = k < 0.42 ? k * 0.03 : 0.0126 + (k - 0.42) / 0.58 * 0.9874;
         k += (quick - k) * line;
       }
       const v = start + (13 - start) * k, top = clamp((v - 8.6) / 2.6, 0, 1);
-      let thickness = 0.08 + 0.62 * Math.min(1, k * 3.2);
+      let thickness = 0.1 + 0.6 * Math.min(1, k * 3.2);
       if (big) thickness = Math.min(1, k * 5) * (2.6 + top * 4.2); else if (fro) thickness = Math.min(1, k * 7) * (0.6 + top * 1.9); else if (fade) thickness = 0.05 + top * 0.75;
       if (cfg.hat.includes('Headband')) thickness = Math.min(thickness, 0.6 + clamp((v - 9.6) / 0.9, 0, 1) * 3);      // squeezed under the band
       if (covered) thickness = Math.min(thickness, 0.3 + clamp((7.6 - v) / 1.5, 0, 1) * 4);      // under a hat
       if (i === n - 1) return [-0.2, covered ? 13.6 : big ? 19.5 : fro ? 15.8 : 14, 0];
       if (waves) thickness += 0.13 * Math.sin(i * (fine ? 1.05 : 2.1));
-      if (rows && !covered) { const at = skullPoint(v, t); thickness = Math.min(1, k * 6) * (0.12 + 1.0 * Math.abs(Math.cos(at[2] * 1.25)) ** 0.7 * (0.85 + 0.15 * Math.sin(at[0] * 3.4))); }
+      if (rows && !covered) thickness = 0.07;      // the scalp between the braids
       const curl = fro ? 0.34 * Math.min(1, k * 5) * Math.min(1, thickness / 1.4) : 0.09 * (fade ? top : 1);
       if (big && !covered) {                      // a round ball of hair
         const from = skullPoint(v, t, 0.1), C = [-1.2, 6.5, 0], d = V.sub(from, C), real = Math.hypot(...d), full = ease(clamp(k * 4, 0, 1)) * (cfg.hat.includes('eadband') ? clamp((v - 9.4) / 1.2, 0, 1) : 1);
@@ -2562,12 +2764,19 @@ function buildHead() {
       p[1] += thickness * clamp((p[1] - 8) / 5, 0, 1);
       return p;
     }, i => {
-      const k = i / (n - 1), from = fade ? 0.42 : 0.05;       // skin fades up into hair
-      if (waves && k >= from) return i % 6 < 3 ? HAIR3 : mat('#3a2c25', 0.3);      // rings around the crown
+      const k = i / (n - 1), from = fade ? 0.42 : 0;       // skin fades up into hair
+      if (rows && !covered) return mat(mixHex(skinTone(), '#1a1210', 0.62), 0.1);
+      if (waves && k >= from) return i % 6 < 3 ? HAIR3 : mat('#251b16', 0.3);      // rings around the crown
       return k >= from ? HAIR3 : mat(mixHex(skinTone(), '#120d0b', fade ? 0.25 + 0.75 * (k / from) ** 1.3 : 0.6), 0.12);
     });
-    const dreads = cfg.hair.includes('Dreads'), long = cfg.hair.startsWith('Long');
-    if (dreads || (rows && long)) for (const [root, count] of rows ? [[covered ? 8.05 : 8.7, 13]] : covered ? [[8.05, 26]] : [[11.9, 9], [10.6, 17], [9.2, 24]]) for (let i = 0; i < count; i++) {      // strands that hang off the head
+    if (!cfg.hat.includes('eadband')) surface(3, 61, false, (i, j) => {       // the line-up: a sharp, lighter edge of skin right under the hair
+      const t = Math.PI / 2 + (j / 60 * 2 - 1) * 0.905, c = Math.abs(Math.cos(t)), v = 10.02 - clamp((c - 0.8) / 0.035, 0, 1) * 1.95 - 0.2 + i * 0.1;
+      return skullPoint(v, t, 0.05);
+    }, () => mat(shade(skinTone(), 1.13), 0.2, 0.3));
+    if (rows && !covered) cornrows(cfg.hair, fine);
+    if (free) freeform(covered, fine);
+    const dreads = !free && cfg.hair.includes('Dreads'), long = cfg.hair.startsWith('Long');
+    if (dreads || (rows && covered && cfg.hair !== 'Braids')) for (const [root, count] of rows ? [[covered ? 8.05 : 8.7, 13]] : covered ? [[8.05, 26]] : [[11.9, 9], [10.6, 17], [9.2, 24]]) for (let i = 0; i < count; i++) {      // strands that hang off the head
       const t = rows ? Math.PI * (1 + (i + 0.5) / count) : (i + (root > 11 ? 0.5 : 0)) / count * Math.PI * 2, front = Math.sin(t), side = Math.abs(Math.cos(t)), wild = Math.sin(i * 7.3 + root * 3);
       if (covered && front > 0.3) continue;
       if (front > 0.25 && (root < 10 || side < 0.3) && !(dreads && !long && root > 10)) continue;       // keep the face clear
@@ -2581,6 +2790,46 @@ function buildHead() {
       }
       tube(list, 6, [0.3, 0.1, 1]);
     }
+  }
+}
+// Where a ray from the middle of the head comes out: d is [forward, up, right]
+function scalp(d, puff) {
+  const C = [-0.4, 3.2, 0], t = Math.atan2(d[0], d[2]), flat = Math.hypot(d[0], d[2]); let lo = 4.5, hi = 13;
+  for (let i = 0; i < 13; i++) { const v = (lo + hi) / 2, p = skullPoint(v, t), up = p[1] - C[1], out = Math.hypot(p[0] - C[0], p[2]); if (up * flat > d[1] * out) hi = v; else lo = v; }
+  return skullPoint((lo + hi) / 2, t, puff);
+}
+// Braids run back from the hairline in straight parts, then hang. Pop Smoke: fewer and thicker, with the outside ones falling in front of the shoulders
+function cornrows(style, fine) {
+  const pop = style === 'Pop Smoke Braids', count = pop ? 8 : 10, hang = pop ? -17 : style === 'Long Braids' ? -13 : -3.5, size = pop ? 1.12 : 0.86;
+  for (let i = 0; i < count; i++) {
+    const s = (i + 0.5) / count * 2 - 1, r = Math.sign(s) * Math.abs(s) ** 0.92 * 0.93, c = Math.sqrt(1 - r * r), edge = Math.abs(s) > (pop ? 0.6 : 0.85), side = Math.sign(s);
+    const from = 0.7 + Math.abs(r) ** 3 * 0.35, to = pop && edge ? 1.75 : 3.05 - Math.abs(r) * 0.25, list = [], over = fine ? 34 : 18, down = fine ? 34 : 18;
+    for (let k = 0; k <= over; k++) { const q = from + (to - from) * k / over, start = Math.min(1, 0.35 + k / over * 4); list.push({ p: scalp([Math.cos(q) * c, Math.sin(q) * c, r], 0.3 * size), a: size * start, b: size * start * 0.92, m: HAIR3 }); }
+    const last = list[list.length - 1].p, reach = [pop && edge ? 1.6 + Math.abs(s) * 1.5 : last[0] - 0.6, 0, pop && edge ? side * 8.8 : last[2] * 1.12];
+    for (let k = 1; k <= down; k++) { const u = k / down, swing = ease(Math.min(1, u * 2.2)); list.push({ p: [last[0] + (reach[0] - last[0]) * swing, last[1] + 0.5 * Math.sin(Math.min(1, u * 5) * Math.PI) + (hang + Math.sin(i * 5.1) * 0.8 - last[1]) * u, last[2] + (reach[2] - last[2]) * swing], a: size, b: size, m: HAIR3 }); }
+    list.forEach((n, k) => { const plait = (k % 2 ? 1.1 : 0.84) * (k > list.length - 3 ? 0.6 : 1); n.a *= plait; n.b *= plait; });
+    tube(list, 7, [0.3, 0.1, 1]);
+  }
+}
+function freeform(covered, fine) {               // locs that grew their own way: every one a different thickness, length and lean
+  let seed = 29; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, count = fine ? 74 : 46;
+  for (let i = 0; i < count; i++) {
+    const up = 1 - (i + 0.5) / count * 0.98, a = i * 2.39996, flat = Math.sqrt(1 - up * up), d = [Math.sin(a) * flat, up, Math.cos(a) * flat];
+    if ((d[0] > 0.3 && up < 0.62) || (covered && up > 0.12)) continue;
+    const from = scalp(d, 0.1), fat = 0.75 + rnd() * 0.95, long = (3.6 + rnd() * 4.6) * (d[0] > 0.3 ? 0.62 : 1), lean = [rnd() - 0.5, rnd() * 0.7, rnd() - 0.5], list = [];
+    let p = from, way = V.unit(V.add(d, V.mul(lean, 1.1))); const steps = 7;
+    for (let k = 0; k <= steps; k++) { const lump = 0.85 + rnd() * 0.36; list.push({ p, a: fat * lump * (k === steps ? 0.75 : 1), b: fat * lump, m: HAIR3 }); way = V.unit(V.add(way, [(rnd() - 0.5) * 0.7, -0.16 - (1 - up) * 0.3, (rnd() - 0.5) * 0.7])); p = V.add(p, V.mul(way, long / steps)); }
+    tube(list, 6, [0.3, 0.1, 1]);
+  }
+}
+function earrings() {
+  if (cfg.ears === 'None') return;
+  const gold = cfg.ears.startsWith('Gold'), metal = gold ? GOLD : mat('#dfe5ee', 0.95, 1), ice = mat('#eef6ff', 1, 1);
+  for (const e of [1, -1]) {
+    const lobe = [-0.75, -3.35, e * 8.15];
+    if (cfg.ears.includes('Studs')) { ball3(lobe, [0.78, 0.78, 0.45], metal, 8); if (!gold) ball3(V.add(lobe, [0, 0, e * 0.25]), [0.56, 0.56, 0.42], ice, 5); }
+    else if (cfg.ears.includes('Hoops')) surface(25, 7, true, (i, j) => { const q = i / 24 * Math.PI * 2, b = j / 7 * Math.PI * 2, r = 1.55 + Math.cos(b) * 0.27; return [lobe[0] + Math.sin(q) * r, lobe[1] - 1.35 + Math.cos(q) * r, lobe[2] + Math.sin(b) * 0.27]; }, () => metal);
+    else { ball3(lobe, [0.4, 0.4, 0.35], metal, 6); const y = lobe[1] - 2.3, bar = (a, b) => tube([{ p: a, a: 0.26, b: 0.26, m: metal }, { p: b, a: 0.26, b: 0.26, m: metal }], 6, [0.3, 0.2, 1]); bar([lobe[0], lobe[1], lobe[2]], [lobe[0], y - 1.2, lobe[2]]); bar([lobe[0] - 0.95, y + 0.35, lobe[2]], [lobe[0] + 0.95, y + 0.35, lobe[2]]); }
   }
 }
 const mixHex = (a, b, t) => { const p = rgb(a), q = rgb(b); return '#' + p.map((v, i) => Math.round((v + (q[i] - v) * t) * 255).toString(16).padStart(2, '0')).join(''); };
@@ -2605,7 +2854,7 @@ function beardAt(away, a, h, painted = true) {                   // 0 = bare ski
 const shade = (hex, k) => '#' + rgb(hex).map(v => Math.round(clamp(v * k, 0, 1) * 255).toString(16).padStart(2, '0')).join('');
 let headKey = '', headData = null, headIndex = null;
 function placeHead(origin, cl, sl) {
-  const key = [cfg.tone, cfg.jaw, cfg.nose, cfg.lips, cfg.cheeks, cfg.eyeshape, cfg.hair, cfg.beard, cfg.hat, detail].join();
+  const key = [cfg.tone, cfg.jaw, cfg.nose, cfg.lips, cfg.cheeks, cfg.eyeshape, cfg.hair, cfg.beard, cfg.hat, cfg.ears, detail].join();
   if (key !== headKey) {
     const n = mesh.n, i = mesh.i;
     buildHead();
@@ -2634,26 +2883,26 @@ function paintFace(a) {
     const g = a.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, color + alpha); g.addColorStop(1, color + '00');
     a.fillStyle = g; a.fillRect(-1, -1, 2, 2); a.restore();
   };
-  for (let i = 0; i < 2600; i++) {                // pores and uneven tone
+  for (let i = 0; i < 5200; i++) {                // pores and uneven tone
     a.fillStyle = rnd() < 0.6 ? 'rgba(90,40,25,0.07)' : 'rgba(255,225,200,0.10)';
-    a.beginPath(); a.arc(X(rnd() * 15 - 7.5), Y(rnd() * 24 - 12), 1 + rnd() * 2.6, 0, 7); a.fill();
+    a.beginPath(); a.arc(X(rnd() * 15 - 7.5), Y(rnd() * 24 - 12), 0.7 + rnd() * 1.9, 0, 7); a.fill();
   }
   for (const e of [1, -1]) {
-    blot(e * 3.1, 1.6, 2.5, 1.9, '#5a2c1c', '80'); blot(e * 2, 1.9, 1, 1.4, '#4a2216', '66');        // eye sockets
+    blot(e * 3.1, 1.6, 2.5, 1.9, '#5a2c1c', '66'); blot(e * 2, 1.9, 1, 1.4, '#4a2216', '66');        // eye sockets
     blot(e * 3, -0.1, 1.7, 0.7, '#6a3524', '3c');                                                   // under the eyes
     blot(e * 4.6, -2.2, 2, 1.7, '#c4553a', '26'); blot(e * 5, -5.8, 1.9, 2.4, '#5a3020', '3a');     // cheeks
     blot(e * 1.5, -3.7, 0.95, 0.6, '#4a2014', '8c'); blot(e * 0.85, -3.65, 0.55, 0.34, '#120504', 'ff'); blot(e * 0.85, -3.65, 0.5, 0.28, '#120504', 'ff');
     blot(e * 1.25, -0.4, 0.7, 2.2, '#5a2c1c', '40');                                                // sides of the nose
   }
   blot(0, -4.2, 1.6, 0.6, '#5a2c1c', '66'); blot(0, -8.35, 1.8, 0.6, '#4a2416', '70'); blot(0, -11.8, 5, 1.4, '#3a1c12', '70');
-  blot(0, -1.4, 0.45, 1.8, '#fff4e4', 'aa');
+  blot(0, -1.4, 0.45, 1.8, '#fff4e4', '4a');
   // lips
   const w = 2.65, full = { Medium: 1, Full: 1.3, Thin: 0.65 }[cfg.lips];
   const curve = (pts, close) => { a.beginPath(); a.moveTo(X(pts[0][0]), Y(pts[0][1])); for (let i = 1; i < pts.length; i += 2) a.quadraticCurveTo(X(pts[i][0]), Y(pts[i][1]), X(pts[i + 1][0]), Y(pts[i + 1][1])); if (close) a.closePath(); };
   a.filter = 'blur(1.6px)';
-  a.fillStyle = '#b5706a';
+  a.fillStyle = '#b98078';
   curve([[-w, -6.25], [-1.5, -5.35 + (full - 1) * 0.3], [-0.55, -5.12 + (full - 1) * 0.5], [-0.2, -5.1 + (full - 1) * 0.5], [0, -5.3 + (full - 1) * 0.4], [0.2, -5.1 + (full - 1) * 0.5], [0.55, -5.12 + (full - 1) * 0.5], [1.5, -5.35 + (full - 1) * 0.3], [w, -6.25], [0, -6.5], [-w, -6.25]], true); a.fill();
-  a.fillStyle = '#cf8d84';
+  a.fillStyle = '#d6a59b';
   curve([[-w, -6.25], [0, -6.5], [w, -6.25], [1.5, -7.6 - (full - 1) * 0.8], [0, -7.7 - (full - 1) * 0.8], [-1.5, -7.6 - (full - 1) * 0.8], [-w, -6.25]], true); a.fill();
   a.filter = 'none';
   blot(0, -7, 1.1, 0.4, '#ffd9d0', '60');
@@ -2686,11 +2935,11 @@ function paintFace(a) {
   a.restore();
   // one eye
   const ex = 584, ey = 320, iris = { Brown: ['#6b3f1f', '#2a1408'], Hazel: ['#8f7a34', '#3d3213'], Green: ['#5f8f5a', '#1f3d24'], Blue: ['#6fa3cf', '#1f4468'] }[cfg.eyes];
-  let g = a.createRadialGradient(ex, ey, 10, ex, ey, 62); g.addColorStop(0, '#ddd5cc'); g.addColorStop(0.6, '#cbbfb4'); g.addColorStop(1, '#8d6a5f');
+  let g = a.createRadialGradient(ex, ey, 10, ex, ey, 62); g.addColorStop(0, '#c9bfb5'); g.addColorStop(0.55, '#b3a599'); g.addColorStop(1, '#6d4c42');
   a.fillStyle = g; a.fillRect(520, 256, 128, 128);
-  g = a.createRadialGradient(ex, ey, 6, ex, ey, 27); g.addColorStop(0, iris[1]); g.addColorStop(0.45, iris[0]); g.addColorStop(0.8, iris[0]); g.addColorStop(1, '#120a06');
-  a.fillStyle = g; a.beginPath(); a.arc(ex, ey, 27, 0, 7); a.fill();
-  a.fillStyle = '#050303'; a.beginPath(); a.arc(ex, ey, 10.5, 0, 7); a.fill();
+  g = a.createRadialGradient(ex, ey, 6, ex, ey, 31); g.addColorStop(0, iris[1]); g.addColorStop(0.45, iris[0]); g.addColorStop(0.8, iris[0]); g.addColorStop(1, '#120a06');
+  a.fillStyle = g; a.beginPath(); a.arc(ex, ey, 31, 0, 7); a.fill();
+  a.fillStyle = '#050303'; a.beginPath(); a.arc(ex, ey, 13, 0, 7); a.fill();
   a.fillStyle = '#fff'; a.beginPath(); a.arc(ex - 8, ey - 9, 4.2, 0, 7); a.fill();
 }
 
@@ -3096,7 +3345,7 @@ function buildBody() {
   const cr = Math.cos(pose.roll || 0), sr = Math.sin(pose.roll || 0), cw = Math.cos(pose.twist || 0), sw = Math.sin(pose.twist || 0);
   const torso = (f, h, r) => {                   // torso space turns, leans forward and tips sideways from the hips
     const f2 = f * cw - r * sw, r2 = f * sw + r * cw, up = h * cl - f2 * sl;
-    return [pose.hip[0] + f2 * cl + h * sl, pose.hip[1] + up * cr - r2 * sr, r2 * cr + up * sr];
+    return [pose.hip[0] + f2 * cl + h * sl, pose.hip[1] + up * cr - r2 * sr, pose.hip[2] + r2 * cr + up * sr];
   };
   const right = V.sub(torso(0, 0, 1), torso(0, 0, 0));
 
@@ -3367,20 +3616,20 @@ const gl3 = (() => {
         if (ink.a < 0.4) discard;
         if (drop.z > 0.5 && drop.z < 1.5) { gl_FragColor = vec4(0.0, 0.0, 0.0, 0.13 + (drop.z - 1.0) * 1.16); return; }      // one of four soft shadow layers
         if (fin.y > 4.5) { gl_FragColor = vec4(c, max(c.r, max(c.g, c.b)) * 0.85); return; }      // glowing paint on the floor
-        if (fin.y > 3.0) { gl_FragColor = vec4(c * 0.2, 0.2); return; }            // glass
+        if (fin.y > 3.0) { float streak = smoothstep(0.05, 0.0, abs(fract((w.y + w.z * 0.7) / 120.0) - 0.5) - 0.07); gl_FragColor = vec4(c * (0.07 + 0.07 * streak), 0.10 + 0.05 * streak); return; }            // glass, with a soft reflection across it
         vec3 base = c * ink.rgb, col = base;
         if (fin.y < 1.5) {
           vec3 N = normalize(n); if (N.z < -0.25) N = -N;
           vec3 key = normalize(vec3(-0.5, 0.75, 0.62)), fill = normalize(vec3(0.8, 0.15, 0.5));
           float a = dot(N, key), d = max(a, 0.0), f = max(dot(N, fill), 0.0), sky = N.y * 0.5 + 0.5, gloss = fin.x, edge = 1.0 - clamp(N.z, 0.0, 1.0);
           float skin = step(0.2, fin.y) * step(fin.y, 0.5), cloth = (1.0 - step(0.2, gloss)) * (1.0 - step(0.2, fin.y));
-          vec3 light = mix(vec3(0.27, 0.20, 0.18), vec3(0.40, 0.42, 0.52), sky) + vec3(1.02, 0.95, 0.86) * d + vec3(0.20, 0.21, 0.26) * f;
+          vec3 light = mix(vec3(0.27, 0.20, 0.18), vec3(0.40, 0.42, 0.52), sky) + vec3(0.98, 0.95, 0.90) * d + vec3(0.20, 0.21, 0.26) * f;
           light *= mix(0.74, 1.0, smoothstep(0.0, 0.55, N.z));
           vec3 sun = normalize(key + vec3(0, 0, 1)), side = normalize(fill + vec3(0, 0, 1));
           float shine = pow(max(dot(N, sun), 0.0), mix(12.0, 60.0, gloss)) * gloss, shine2 = pow(max(dot(N, side), 0.0), 26.0) * gloss * 0.35;
           float bleed = smoothstep(-0.35, 0.25, a) * (1.0 - smoothstep(0.1, 0.75, a));           // warm edge where light fades across skin
-          col = base * light + skin * base * vec3(0.30, 0.06, 0.02) * bleed;
-          float sweat = pow(max(dot(N, sun), 0.0), 15.0) * 0.11 + pow(max(dot(N, sun), 0.0), 70.0) * 0.10 + pow(max(dot(N, side), 0.0), 30.0) * 0.05;
+          col = base * light + skin * base * vec3(0.17, 0.04, 0.02) * bleed;
+          float sweat = pow(max(dot(N, sun), 0.0), 15.0) * 0.07 + pow(max(dot(N, sun), 0.0), 70.0) * 0.045 + pow(max(dot(N, side), 0.0), 30.0) * 0.03;
           col += vec3(1.0, 0.95, 0.9) * mix(shine * 0.42 + shine2, sweat, skin);
           col += cloth * (base * 0.35 + 0.02) * edge * edge;                                       // soft fuzz on fabric
           col += vec3(0.62, 0.72, 1.0) * pow(edge, 3.0) * smoothstep(-0.3, 0.8, N.y + abs(N.x) * 0.5) * 0.20;      // arena lights from behind
@@ -3398,15 +3647,15 @@ const gl3 = (() => {
     gl.useProgram(prog);
     const pieces = [['pos', 3], ['normal', 3], ['color', 3], ['finish', 2], ['uv', 2]].map(([name, size]) => [gl.getAttribLocation(prog, name), size]);
     for (const [l] of pieces) gl.enableVertexAttribArray(l);
-    const live = [gl.createBuffer(), gl.createBuffer()], people = [gl.createBuffer(), gl.createBuffer()], fixed = [gl.createBuffer(), gl.createBuffer()];      // moving shapes, court
+    const live = [gl.createBuffer(), gl.createBuffer()], people = [gl.createBuffer(), gl.createBuffer()], people2 = [gl.createBuffer(), gl.createBuffer()], fixed = [gl.createBuffer(), gl.createBuffer()];      // moving shapes, court
     const use = ([data, index]) => {
       gl.bindBuffer(gl.ARRAY_BUFFER, data); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, index);
       let off = 0;
       for (const [l, size] of pieces) { gl.vertexAttribPointer(l, size, gl.FLOAT, false, 52, off); off += size * 4; }
     };
-    const usePeople = () => use(people);
+    const usePeople = () => use(who === 2 ? people2 : people);
     const load = keep => {
-      use(keep ? people : live);
+      use(keep ? who === 2 ? people2 : people : live);
       gl.bufferData(gl.ARRAY_BUFFER, mesh.data.subarray(0, mesh.n * 13), gl.DYNAMIC_DRAW);
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.index.subarray(0, mesh.i), gl.DYNAMIC_DRAW);
     };
@@ -3415,24 +3664,24 @@ const gl3 = (() => {
       for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
       return tex;
     };
-    const floorArt = picture(), logos = picture();
+    const floorArt = picture(), logos = { 1: picture(), 2: picture() };
     const loadCourt = (court, art) => {
       use(fixed); gl.bufferData(gl.ARRAY_BUFFER, court.data, gl.STATIC_DRAW); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, court.index, gl.STATIC_DRAW);
       gl.bindTexture(gl.TEXTURE_2D, floorArt); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, art); gl.generateMipmap(gl.TEXTURE_2D);
       const sharp = gl.getExtension('EXT_texture_filter_anisotropic');      // keeps far court lines crisp
       if (sharp) gl.texParameterf(gl.TEXTURE_2D, sharp.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(sharp.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
     };
-    const useArt = () => gl.bindTexture(gl.TEXTURE_2D, logos);
-    const useCourt = floor => { use(fixed); gl.bindTexture(gl.TEXTURE_2D, floor ? floorArt : logos); };
+    const useArt = () => gl.bindTexture(gl.TEXTURE_2D, logos[who]);
+    const useCourt = floor => { use(fixed); gl.bindTexture(gl.TEXTURE_2D, floor ? floorArt : logos[who]); };
     // one small picture holds the logos; its corner is solid white for everything unprinted
     const art = document.createElement('canvas'); art.width = art.height = 1024;
     const a = art.getContext('2d');
-    let painted = '';
+    const painted = {};
     const paint = () => {                          // repaint only when the face changes
       useArt();
       const key = [cfg.eyes, cfg.brows, cfg.lips, cfg.beard, cfg.tone, cfg.tattoos, cfg.shirt, cfg.pants, fontReady, logoOn()].join();
-      if (key === painted) return;
-      painted = key;
+      if (key === painted[who]) return;
+      painted[who] = key;
       a.clearRect(0, 0, 1024, 1024); paintFace(a); paintBall(a); paintInk(a); if (logoOn()) a.drawImage(legendLogo(), ...LOGO_ART, LOGO_ART[2]);
       a.textAlign = 'center'; a.lineJoin = 'round'; a.fillStyle = '#fff'; a.strokeStyle = '#111';
       a.font = 'italic 900 58px Georgia, serif'; a.lineWidth = 12; a.strokeText('Just Don', 640, 82, 236); a.fillText('Just Don', 640, 82, 236);
@@ -3459,10 +3708,10 @@ const pole = (a, b, r, m, seg = 10) => tube([{ p: a, a: r, b: r, m }, { p: b, a:
 const glow = hex => mat(hex, 0, 2);              // drawn in its own color, no lighting
 const RIM_R = (RIM.right - RIM.left) / 2, RIM_H = FLOOR - RIM.y;
 
-const VOID = '#0b0a13';                          // empty dark all around the court
+const VOID = '#08090c';                          // empty dark all around the court
 // sky: [top, bottom]. wood: [r, g, b, how much it varies]. paint: the key and circle. words: across the floor
 const COURTS = {
-  'Night Gym': { sky: ['#1a1733', VOID], ground: '#17122b', edge: '#2b2348', wood: [188, 124, 72, 1], inside: 'rgba(120,45,20,0.24)', paint: '#34295c', trim: '#ffb03a', words: ['CHROMEBOOK', 'HOOPS'] },
+  'Night Gym': { sky: ['#12141a', VOID], ground: '#0f1116', edge: '#16293d', wood: [196, 148, 98, 0.8], inside: 'rgba(96,52,22,0.20)', paint: '#1b3a57', trim: '#e9e4d6', real: true, words: ['CHROMEBOOK', 'HOOPS'] },
   'Sky Island': { sky: ['#2f7fe0', '#ffd9ec'], drift: 'petal', edge: '#5fae4a', wood: [240, 236, 226, 0.3], floor: 'stone', flat: true, inside: 'rgba(120,190,255,0.32)', paint: '#4a8fe0', trim: '#fff2b0', words: ['CLOUD', 'NINE'] },
   'Deep Sea': { sky: ['#0a5f8f', '#031a33'], drift: 'bubble', ground: '#0c3a4e', edge: '#0f5f6b', wood: [24, 104, 122, 0.3], floor: 'scales', shine: true, inside: 'rgba(60,240,220,0.16)', paint: '#ff7a5c', trim: '#a8fff0', words: ['DEEP', 'SEA'] },
   'Moon Base': { sky: ['#02030a', '#0b1024'], drift: 'star', ground: '#6f727c', edge: '#2a2d38', wood: [196, 200, 210, 0.2], floor: 'panels', shine: true, inside: 'rgba(80,120,220,0.22)', paint: '#2f3f7a', trim: '#7fe0ff', words: ['ZERO', 'GRAVITY'] },
@@ -3488,17 +3737,17 @@ function buildScenery() {                        // what stands around each cour
   const fence = hex => { const m = mat(hex, 0.3), a = 1230, b = -930; for (let z = b; z <= 930; z += 155) pole([a, 0, z], [a, 250, z], 4, m, 6); for (let x = -760; x < a; x += 166) pole([x, 0, b], [x, 250, b], 4, m, 6); for (const h of [6, 90, 170, 250]) { pole([a, h, b], [a, h, 930], 2.4, m, 5); pole([-760, h, b], [a, h, b], 2.4, m, 5); } };
   const mound = (x, z, wide, high, hex) => tube([[0, 1], [0.5, 0.78], [0.8, 0.5], [1, 0.12]].map(([h, k]) => ({ p: [x, h * high, z], a: wide * k, b: wide * k, m: mat(hex, 0.02) })), 11, [1, 0, 0.1], (n, c, s) => wide * 0.07 * Math.sin(c * 5 + s * 4 + x));
   if (name === 'Night Gym') {                       // stands full of people, banners, lit ribbon boards and lamps
-    const seats = [glow('#1d1740'), glow('#251d50')], shirts = ['#5a3fb0', '#ffb03a', '#c9ccda', '#3a3560', '#a8324a', '#2f5fa8', '#1f1b33'], tones = ['#6b4632', '#8f6248', '#4a3026', '#b08a70'];
+    const seats = [glow('#0d0f14'), glow('#11141a')], shirts = ['#3d4656', '#8a7a5c', '#8d929c', '#2a2f3a', '#6b2f38', '#2f4a6b', '#1a1c22'], tones = ['#6b4632', '#8f6248', '#4a3026', '#b08a70'];
     const dim = (hex, k) => glow(shade(hex, k)), fan = (x, h, z, k) => { ball3([x, h + 17, z], [12, 19, 15], dim(shirts[Math.floor(rnd() * 7)], k), 5); ball3([x, h + 45, z], [8.5, 11, 8.5], dim(tones[Math.floor(rnd() * 4)], k), 5); };
-    quad([2150, 0, -2600], [2150, 0, 2600], [2150, 1500, 2600], [2150, 1500, -2600], glow('#131029')); quad([-2200, 0, -1950], [2150, 0, -1950], [2150, 1500, -1950], [-2200, 1500, -1950], glow('#110e25'));
+    quad([2150, 0, -2600], [2150, 0, 2600], [2150, 1500, 2600], [2150, 1500, -2600], glow('#0a0b0f')); quad([-2200, 0, -1950], [2150, 0, -1950], [2150, 1500, -1950], [-2200, 1500, -1950], glow('#090a0e'));
     for (let i = 0; i < 8; i++) {
-      const x = 1290 + i * 92, z = -1000 - i * 92, h = 46 + i * 56, k = 0.62 - i * 0.045; box(x, x + 92, 0, h, -1500, 1500, seats[i % 2]); box(-1100, 1290, 0, h, z - 92, z, seats[i % 2]);
-      for (let q = 0; q < 34; q++) { if (rnd() < 0.85) fan(x + 42, h, -1460 + q * 88 + rnd() * 26, k); if (q < 25 && rnd() < 0.85) fan(-1050 + q * 92 + rnd() * 26, h, z - 42, k); }
+      const x = 1290 + i * 92, z = -1000 - i * 92, h = 46 + i * 56, k = 0.60 - i * 0.058; box(x, x + 92, 0, h, -1500, 1500, seats[i % 2]); box(-1100, 1290, 0, h, z - 92, z, seats[i % 2]);
+      for (let q = 0; q < 34; q++) { if (rnd() < 0.94) fan(x + 42, h, -1460 + q * 88 + rnd() * 34, k); if (q < 25 && rnd() < 0.94) fan(-1050 + q * 92 + rnd() * 26, h, z - 42, k); }
     }
-    for (const [h, m] of [[2, '#ffb03a'], [26, '#ffb03a']]) { box(1262, 1264, h, h + 3, -1000, 1000, glow(m)); box(-800, 1262, h, h + 3, -962, -960, glow(m)); }      // courtside boards
-    box(1264, 1268, 0, 30, -1000, 1000, glow('#2a1f63')); box(-800, 1264, 0, 30, -966, -962, glow('#2a1f63'));
-    for (const [at, m] of [[700, '#6a4fe0'], [712, '#ffb03a']]) { box(2130, 2140, at, at + 7, -2400, 2400, glow(m)); box(-2000, 2140, at, at + 7, -1940, -1930, glow(m)); }
-    for (let i = 0; i < 9; i++) { const z = -1360 + i * 340, m = i % 2 ? '#c98a24' : '#4a35a0'; box(2126, 2130, 820, 1060, z - 62, z + 62, glow(m)); box(2122, 2126, 990, 1002, z - 44, z + 44, glow('#efe8d8')); box(2122, 2126, 880, 960, z - 9, z + 9, glow('#efe8d8')); }      // banners
+    for (const [h, m] of [[2, '#2d3a4a'], [27, '#5d6b7c']]) { box(1262, 1264, h, h + 3, -1000, 1000, glow(m)); box(-800, 1262, h, h + 3, -962, -960, glow(m)); }      // courtside boards
+    box(1264, 1268, 0, 30, -1000, 1000, glow('#14202e')); box(-800, 1264, 0, 30, -966, -962, glow('#14202e'));
+    for (const [at, m] of [[700, '#28405c'], [712, '#b9b2a0']]) { box(2130, 2140, at, at + 7, -2400, 2400, glow(m)); box(-2000, 2140, at, at + 7, -1940, -1930, glow(m)); }
+    for (let i = 0; i < 9; i++) { const z = -1360 + i * 340, m = i % 2 ? '#5c4a2a' : '#1d3350'; box(2126, 2130, 820, 1060, z - 62, z + 62, glow(m)); box(2122, 2126, 990, 1002, z - 44, z + 44, glow('#efe8d8')); box(2122, 2126, 880, 960, z - 9, z + 9, glow('#efe8d8')); }      // banners
     for (let i = 0; i < 9; i++) { ball3([1900, 1240, -1500 + i * 375], [12, 14, 74], glow('#fff3d6'), 8); if (i < 7) ball3([-900 + i * 400, 1240, -1700], [74, 14, 12], glow('#fff3d6'), 8); }
   } else if (name === 'Sky Island') {               // a slab of rock floating over the clouds, smaller islands with waterfalls all around
     const grass = mat('#6cc04f', 0.03), rock = mat('#8a7768', 0.05), leaf = ['#ff9fc8', '#ffb8d8', '#ff86b8'], cloud = (x, h, z, k) => { for (const [a, b, c, q] of [[0, 0, 0, 1], [-20, -14, 95, 0.75], [15, -10, -100, 0.8], [40, 22, 35, 0.7]]) orb(x + a * k, h + b * k, z + c * k, 78 * q * k, glow(q > 0.9 ? '#ffffff' : '#fbeaf4'), 0.62); };
@@ -3592,19 +3841,27 @@ function buildCourt() {
     buildScenery();
   });
   part('hoop', () => {
-    const trim = mat('#ff8a3a', 0.2);
-    // hoop: padded base, pole, arms, board frame, rim
-    const frame = mat('#f4f4f6', 0.4), dark = mat('#26233a', 0.4), rim = mat('#ff5a2c', 0.7);
-    box(985, 1080, 0, 46, -34, 34, dark); box(983, 985, 0, 46, -34, 34, trim);
-    tube(smooth([[1040, 40], [1034, 190], [1000, 262], [BOARD.x + 10, 270]].map(([x, h]) => ({ p: [x, h, 0], a: 9, b: 9, m: dark })), 6), 12, [0, 0, 1], null, false);
-    for (const z of [-30, 30]) pole([1024, 215, 0], [BOARD.x + 9, 228, z], 4, dark, 8);
+    // pro hoop: weighted base in a padded cover, steel boom, glass board with a slim frame, bottom pad, breakaway rim, shot clock
+    const steel = mat('#8d949c', 0.6), black = mat('#1b1d22', 0.35), pad = mat('#16293d', 0.22), seam = mat('#0d1826', 0.2), rim = mat('#d8481c', 0.75), bolt = mat('#c9ced6', 0.8, 1);
     const x0 = BOARD.x, x1 = BOARD.x + BOARD.w, low = FLOOR - BOARD.y - BOARD.h, high = FLOOR - BOARD.y, side = BOARD_HALF;
-    box(x0, x1, high - 5, high, -side, side, frame); box(x0 - 1, x1 + 1, low - 5, low + 5, -side - 1, side + 1, trim);
-    for (const z of [-side, side - 5]) box(x0, x1, low, high, z, z + 5, frame);
-    const mark = glow('#ffffff');                 // shooter's square
-    for (const [h0, h1, z0, z1] of [[292, 297, -30, 30], [242, 247, -30, 30], [242, 297, -30, -25], [242, 297, 25, 30]]) quad([x0 - 1, h0, z0], [x0 - 1, h0, z1], [x0 - 1, h1, z1], [x0 - 1, h1, z0], mark);
-    surface(41, 9, true, (i, j) => { const a = i / 40 * Math.PI * 2, b = j / 9 * Math.PI * 2, r = RIM_R + Math.cos(b) * 3; return [HOOP_X + Math.cos(a) * r, RIM_H + Math.sin(b) * 3, Math.sin(a) * r]; }, () => rim);
-    box(RIM.right, x0, RIM_H - 6, RIM_H + 3, -9, 9, rim);
+    box(1040, 1210, 0, 40, -44, 44, black); box(1024, 1040, 0, 120, -40, 40, pad); box(1040, 1110, 40, 120, -36, 36, pad); for (const h of [40, 80]) box(1022.5, 1024, h, h + 1.5, -40, 40, seam);
+    const boom = [[1085, 110], [1052, 190], [985, 258], [x1 + 14, 276]];
+    for (const z of [-13, 13]) tube(smooth(boom.map(([x, h]) => ({ p: [x, h, z], a: 6.5, b: 7.5, m: steel })), 6), 12, [0, 0, 1], null, false);
+    for (const z of [-13, 13]) pole([1120, 60, z], [1000, 232, z], 4.2, black, 8);
+    tube(smooth([[1030, 116], [1013, 178], [975, 226]].map(([x, h]) => ({ p: [x, h, 0], a: 23, b: 6, m: pad })), 5), 14, [0, 0, 1]);      // pad under the boom
+    box(x1 + 3, x1 + 16, 236, 312, -20, 20, black); for (const z of [-1, 1]) { pole([x1 + 12, 300, z * 14], [x1 + 3, high - 10, z * 70], 2.6, steel, 7); pole([x1 + 12, 250, z * 14], [x1 + 3, low + 12, z * 70], 2.6, steel, 7); }
+    const edge = mat('#d5d9de', 0.7);
+    for (const [h0, h1, z0, z1] of [[high - 3, high, -side, side], [low, low + 3, -side, side], [low, high, -side, -side + 3], [low, high, side - 3, side]]) box(x0 - 0.6, x1, h0, h1, z0, z1, edge);
+    box(x0 - 4, x1 + 4, low - 7, low + 5, -side - 3, side + 3, pad); for (const z of [-1, 1]) box(x0 - 4, x1 + 4, low + 5, low + 34, z * side - 3, z * side + 3, pad);      // padding along the bottom edge
+    const mark = glow('#f4f5f7');                 // painted lines on the glass
+    for (const [h0, h1, z0, z1] of [[293, 297, -30, 30], [242, 246, -30, 30], [242, 297, -30, -26], [242, 297, 26, 30], [high - 9, high - 5, -side + 5, side - 5], [low + 6, low + 10, -side + 5, side - 5], [low + 6, high - 5, -side + 5, -side + 9], [low + 6, high - 5, side - 9, side - 5]]) quad([x0 - 1, h0, z0], [x0 - 1, h0, z1], [x0 - 1, h1, z1], [x0 - 1, h1, z0], mark);
+    surface(49, 11, true, (i, j) => { const a = i / 48 * Math.PI * 2, b = j / 11 * Math.PI * 2, r = RIM_R + Math.cos(b) * 2.3; return [HOOP_X + Math.cos(a) * r, RIM_H + Math.sin(b) * 2.3, Math.sin(a) * r]; }, () => rim);
+    for (let i = 0; i < 12; i++) { const a = (i + 0.5) / 12 * Math.PI * 2; ball3([HOOP_X + Math.cos(a) * (RIM_R - 1), RIM_H - 3, Math.sin(a) * (RIM_R - 1)], [1.1, 1.8, 1.1], rim, 6); }      // net hooks
+    box(x0 - 5, x0 + 1, RIM_H - 14, RIM_H + 5, -10, 10, rim); box(RIM.right - 4, x0 - 4, RIM_H - 3, RIM_H + 2, -8, 8, rim);
+    for (const z of [-1, 1]) { pole([RIM.right - 9, RIM_H, z * 17], [x0 - 4, RIM_H - 10, z * 8], 1.7, rim, 7); for (const h of [-10, 1]) ball3([x0 - 5.4, RIM_H + h, z * 7], [0.8, 1.3, 1.3], bolt, 6); }
+    box(x1 + 2, x1 + 14, high + 12, high + 54, -36, 36, black); pole([x1 + 8, high - 4, 0], [x1 + 8, high + 14, 0], 3, black, 7);      // shot clock
+    const red = glow('#ff3b22'), segs = { 2: 'abged', 4: 'fgbc' }, at = { a: [0, 14, 9, 2], b: [7.5, 7.5, 2, 8], c: [7.5, 0, 2, 8], d: [0, 0, 9, 2], e: [0, 0, 2, 8], f: [0, 7.5, 2, 8], g: [0, 7, 9, 2] };
+    [['2', -22], ['4', 4]].forEach(([n, z0]) => { for (const s of segs[n]) { const [z, h, w, t] = at[s], k = 1.75; quad([x1 + 1, high + 19 + h * k, z0 + z * k], [x1 + 1, high + 19 + h * k, z0 + (z + w) * k], [x1 + 1, high + 19 + (h + t) * k, z0 + (z + w) * k], [x1 + 1, high + 19 + (h + t) * k, z0 + z * k], red); } });
   });
   part('glass', () => {
     const low = FLOOR - BOARD.y - BOARD.h, high = FLOOR - BOARD.y, x = BOARD.x + 1;
@@ -3633,18 +3890,25 @@ function paintCourt(size) {                      // the floor, seen from straigh
   a.fillStyle = look.edge; a.fillRect(-760, -750, 1770, 1500);                       // painted edge around the wood
   a.save(); a.beginPath(); a.rect(left, -half, base - left, half * 2); a.clip();
   if (look.floor) paintFloor(a, look, rnd);
-  else for (let z = -half; z < half; z += 11) for (let x = left - rnd() * 160; x < base; x += 170) {      // planks
+  else if (look.real) {                           // narrow maple strips: every board its own shade, thin seams
+    const [q, g, b] = look.wood;
+    for (let z = -half, n = 0; z < half; z += 6, n++) for (let x = left - rnd() * 150; x < base;) {
+      const long = 70 + rnd() * 130, v = (rnd() - 0.5) * 2, warm = (rnd() - 0.5) * 8; a.fillStyle = `rgb(${q + v * 11 + warm},${g + v * 11},${b + v * 10 - warm})`; a.fillRect(x, z, long, 6.2);
+      a.fillStyle = 'rgba(60,32,12,0.28)'; a.fillRect(x, z, 0.8, 6); x += long;
+      if (n % 1 === 0) { a.fillStyle = 'rgba(70,38,14,0.10)'; a.fillRect(x - long, z, long, 0.7); }
+    }
+  } else for (let z = -half; z < half; z += 11) for (let x = left - rnd() * 160; x < base; x += 170) {      // planks
     const v = rnd() * look.wood[3], [q, g, b] = look.wood; a.fillStyle = `rgb(${q + v * 26},${g + v * 22},${b + v * 16})`; a.fillRect(x, z, look.flat ? 171 : 169.2, look.flat ? 11.5 : 10.5);
   }
-  if (!look.flat && !look.floor) for (let i = 0; i < 5200; i++) {     // grain in the wood
-    const x = left + rnd() * (base - left), z = -half + rnd() * half * 2; a.fillStyle = rnd() < 0.55 ? 'rgba(70,32,10,0.07)' : 'rgba(255,226,180,0.07)'; a.fillRect(x, z, 26 + rnd() * 95, 0.8 + rnd() * 1.5);
+  if (!look.flat && !look.floor) for (let i = 0; i < (look.real ? 9000 : 5200); i++) {     // grain in the wood
+    const x = left + rnd() * (base - left), z = -half + rnd() * half * 2; a.fillStyle = rnd() < 0.55 ? 'rgba(70,32,10,0.06)' : 'rgba(255,232,196,0.06)'; a.fillRect(x, z, 26 + rnd() * 95, 0.6 + rnd() * (look.real ? 0.7 : 1.5));
   }
   const inside = () => { a.beginPath(); a.moveTo(base, -corner); a.lineTo(HOOP_X - Math.sqrt(arc * arc - corner * corner), -corner);
     a.arc(HOOP_X, 0, arc, Math.PI + Math.asin(corner / arc), Math.PI - Math.asin(corner / arc), true); a.lineTo(base, corner); };
   a.fillStyle = look.inside; inside(); a.fill();
   a.fillStyle = look.paint; a.fillRect(583, -146, base - 583, 292);
   a.fillStyle = look.paint; a.beginPath(); a.arc(mid, 0, 110, 0, 7); a.fill();
-  a.strokeStyle = '#fff'; a.lineWidth = 11;          // painted wide, so they read from far away
+  a.strokeStyle = look.real ? '#f1efe8' : '#fff'; a.lineWidth = look.real ? 6.5 : 11;          // painted wide, so they read from far away
   inside(); a.stroke();
   a.strokeRect(583, -146, base - 583, 292);
   a.beginPath(); a.arc(583, 0, 110, Math.PI / 2, Math.PI * 1.5); a.stroke();
@@ -3652,15 +3916,22 @@ function paintCourt(size) {                      // the floor, seen from straigh
   a.beginPath(); a.moveTo(BOARD.x, -73); a.lineTo(HOOP_X, -73); a.arc(HOOP_X, 0, 73, Math.PI * 1.5, Math.PI / 2, true); a.lineTo(BOARD.x, 73); a.stroke();
   for (const e of [1, -1]) for (const x of [640, 690, 740, 790]) { a.beginPath(); a.moveTo(x, e * 146); a.lineTo(x, e * 168); a.stroke(); }
   a.beginPath(); a.moveTo(mid, -half); a.lineTo(mid, half); a.stroke();
-  a.beginPath(); a.arc(mid, 0, 110, 0, 7); a.stroke(); a.beginPath(); a.arc(mid, 0, 36, 0, 7); a.stroke();
+  a.beginPath(); a.arc(mid, 0, 110, 0, 7); a.stroke(); if (!look.real) { a.beginPath(); a.arc(mid, 0, 36, 0, 7); a.stroke(); }
+  if (look.real) {                                 // a ball in the middle circle, worn into the wood like a real decal
+    a.save(); a.translate(mid, 0); a.rotate(Math.PI / 2); a.globalAlpha = 0.92; a.fillStyle = '#c4632a'; a.beginPath(); a.arc(0, 0, 78, 0, 7); a.fill(); a.strokeStyle = '#1b2430'; a.lineWidth = 5; a.stroke();
+    a.beginPath(); a.moveTo(-78, 0); a.lineTo(78, 0); a.moveTo(0, -78); a.lineTo(0, 78); a.stroke(); for (const e of [-1, 1]) { a.beginPath(); a.ellipse(e * 84, 0, 46, 66, 0, e > 0 ? Math.PI * 0.62 : -Math.PI * 0.38, e > 0 ? Math.PI * 1.38 : Math.PI * 0.38); a.stroke(); }
+    a.fillStyle = '#1b2430'; a.fillRect(-104, -21, 208, 42); a.fillStyle = '#f1efe8'; a.textAlign = 'center'; a.font = 'italic 800 40px Hoops, sans-serif'; a.fillText('HOOPS', 0, 14); a.restore();
+    for (let i = 0; i < 260; i++) { const x = left + rnd() * (base - left), z = -half + rnd() * half * 2, q = rnd() * 7, d = 10 + rnd() * 34; a.strokeStyle = rnd() < 0.7 ? 'rgba(30,20,14,0.07)' : 'rgba(255,255,255,0.09)'; a.lineWidth = 1 + rnd() * 1.6; a.beginPath(); a.arc(x, z, d, q, q + 0.5); a.stroke(); }      // shoe scuffs
+  }
   a.restore();
-  a.strokeStyle = '#fff'; a.lineWidth = 14; a.strokeRect(left + 7, -half + 7, base - left - 14, half * 2 - 14);
+  a.strokeStyle = look.real ? '#f1efe8' : '#fff'; a.lineWidth = look.real ? 8 : 14; a.strokeRect(left + 7, -half + 7, base - left - 14, half * 2 - 14);
   if (!look.flat && !look.floor) {                 // pools of light from the lamps, darker toward the walls
     const pool = (x, z, far, stops, mode) => { a.save(); a.globalCompositeOperation = mode; const g = a.createRadialGradient(x, z, 20, x, z, far); stops.forEach((c, i) => g.addColorStop(i / (stops.length - 1), c)); a.fillStyle = g; a.fillRect(-760, -750, 1770, 1500); a.restore(); };
     pool(420, 0, 1250, ['rgba(20,8,30,0)', 'rgba(20,8,30,0.06)', 'rgba(16,8,30,0.5)'], 'source-over');
     for (const [x, z] of [[640, -230], [640, 230], [180, -300], [180, 300]]) pool(x, z, 420, ['rgba(255,236,200,0.12)', 'rgba(255,230,190,0.07)', 'rgba(255,230,190,0)'], 'lighter');
   }
   a.save(); a.rotate(Math.PI / 2); a.textAlign = 'center'; a.fillStyle = look.trim; a.font = 'italic 800 58px Hoops, sans-serif'; a.fillText('CHROMEBOOK HOOPS', 0, -base - 14);
+  if (look.real) { a.restore(); return art; }
   a.globalAlpha = 0.8; a.fillStyle = look.paint; a.font = 'italic 800 190px Hoops, sans-serif'; a.fillText(look.words[0], 0, 300, 1200); a.font = 'italic 800 260px Hoops, sans-serif'; a.fillText(look.words[1], 0, 500, 1200); a.restore();
   return art;
 }
@@ -3688,17 +3959,17 @@ function buildBall() {
   }, () => mat('#ffffff', 0.25), (i, j) => [(BALL_ART.x + BALL_ART.w * j / 24) / 1024, (BALL_ART.y + BALL_ART.h * i / 14) / 1024]);
 }
 function buildNet() {
-  const sway = Math.sin(netSwing * 14) * netSwing * 7, long = 46 + netSwing * 8, cord = mat('#f3f1ee', 0.1);
+  const sway = Math.sin(netSwing * 14) * netSwing * 7, long = 46 + netSwing * 8, cord = mat('#f6f4ef', 0.08);
   for (let i = 0; i < 12; i++) for (const e of [1, -1]) tube(Array.from({ length: 6 }, (_, k) => {
     const t = k / 5, a = i / 12 * Math.PI * 2 + e * t * Math.PI / 3, r = (RIM_R - 1) * (1 - t) ** 1.4 * 0.45 + 17 + (1 - t) * (RIM_R - 1 - 17) * 0.55 - (1 - t) ** 1.4 * 17 * 0.45 * 0;
-    return { p: [HOOP_X + Math.cos(a) * Math.min(RIM_R, r) + sway * t, RIM_H - t * long, Math.sin(a) * Math.min(RIM_R, r) + sway * t * 0.5], a: 0.85, b: 0.85, m: cord };
+    return { p: [HOOP_X + Math.cos(a) * Math.min(RIM_R, r) + sway * t, RIM_H - t * long, Math.sin(a) * Math.min(RIM_R, r) + sway * t * 0.5], a: k === 0 ? 0.8 : 1.15, b: k === 0 ? 0.8 : 1.15, m: cord };
   }), 5, [0.3, 0.2, 1], null, false);
 }
 
 // ---- Cameras. far = distance from the player, high = height, zoom = how long the lens is
 const CAMERAS = { '2K': { far: 560, high: 300, zoom: 640 }, '2K Low': { far: 430, high: 150, zoom: 620 }, Side: { far: 1400, high: 270, zoom: 1300 }, Show: { far: 480, high: 150, zoom: 640, drop: 105 } };
 let cam = null;
-function moveCamera(dt) {                        // follow the player smoothly; dt 0 jumps straight there
+function moveCamera(dt) { if (who === 2) return;      // follow the player smoothly; dt 0 jumps straight there
   if (camera() === 'Make') return makerCamera(dt);
   const p = player, side = camera() === 'Side', c = CAMERAS[camera()];
   const show = camera() === 'Show', slam = show && demoRow() === 'dunk', zoom = show ? 5 : cfg.zoom, height = show ? 5 : cfg.height;
@@ -3782,7 +4053,7 @@ function drawWorld(people) {
     gl.disable(gl.BLEND); gl.depthFunc(gl.LESS); gl.uniform3f(u.drop, 0, 0, 0);
   };
   const shiny = fancy && (venue().shine || !venue().flat), putBall = () => put(ball.x, ball.z, Math.PI / 2, 1, FLOOR - ball.y), putPlayer = () => put(player.x, player.z, player.yaw, tall(), FLOOR - player.y);
-  let bodyCount = 0;
+  let bodyCount = 0, foeCount = 0;
   gl.uniform3f(u.drop, 0, 0, 0);
   gl3.useCourt(true); still(); show('floor');
   if (shiny) { gl.clear(gl.DEPTH_BUFFER_BIT); gl3.useCourt(false); mirror(() => show('hoop')); }
@@ -3791,6 +4062,7 @@ function drawWorld(people) {
     detail = making() && cam.far < 300 ? 1 : 0.7;
     buildBody(); gl3.useArt(); gl3.load(true); bodyCount = mesh.i;
     if (shiny) { putPlayer(); mirror(() => all(bodyCount)); }
+    if (foe.on && state !== 'menu') { asFoe(() => { detail = 0.6; gl3.paint(); buildBody(); gl3.useArt(); gl3.load(true); foeCount = mesh.i; if (shiny) { putPlayer(); mirror(() => all(foeCount)); } }); gl3.useArt(); }
   }
   if (shiny) { gl.clear(gl.DEPTH_BUFFER_BIT); gl.colorMask(false, false, false, false); gl3.useCourt(true); still(); show('floor'); gl.colorMask(true, true, true, true); }
   gl3.useCourt(false); still(); show('scene'); show('hoop');
@@ -3799,6 +4071,7 @@ function drawWorld(people) {
   }
   if (people) {
     gl3.usePeople(); putPlayer(); shadow(bodyCount); all(bodyCount);
+    if (foeCount) { asFoe(() => { gl3.usePeople(); gl3.useArt(); putPlayer(); shadow(foeCount); all(foeCount); }); gl3.useArt(); }
     if (making()) { mesh.n = mesh.i = 0; detail = 1; buildStations(); gl3.load(); still(); all(); }
     else { mesh.n = mesh.i = 0; detail = 1; buildBall(); gl3.load(); putBall(); shadow(); all(); }
   }
@@ -3806,6 +4079,15 @@ function drawWorld(people) {
   gl3.useCourt(false); gl.enable(gl.BLEND); gl.depthMask(false); show('glass'); gl.depthMask(true); gl.disable(gl.BLEND);
   ctx.drawImage(view, 0, view.height - h, w, h, 0, 0, W, H);
   if (fancy && !making()) drawDrift();
+  if (venue().real && people && !making()) ctx.drawImage(lensShade(), 0, 0, W, H);
+}
+let shadeArt = null;
+function lensShade() {                           // darker corners and a little haze from the lamps, like a TV camera
+  if (shadeArt) return shadeArt;
+  const c = shadeArt = document.createElement('canvas'); c.width = 480; c.height = 270; const a = c.getContext('2d');
+  let g = a.createRadialGradient(240, 150, 90, 240, 150, 310); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.42)'); a.fillStyle = g; a.fillRect(0, 0, 480, 270);
+  g = a.createLinearGradient(0, 0, 0, 120); g.addColorStop(0, 'rgba(200,215,240,0.10)'); g.addColorStop(1, 'rgba(200,215,240,0)'); a.fillStyle = g; a.fillRect(0, 0, 480, 270);
+  return c;
 }
 
 let FRAME = { half: 105, low: -16, high: 232 };        // area around the feet that gets drawn, in body units
@@ -4194,7 +4476,7 @@ const FX = {
   } },
 };
 for (const k in FX) if (FX[k].c) GREENS[k] = FX[k].c;
-function playFx(name, soft = 1) {                // plays an effect's sound
+function playFx(name, soft = 1) { if (who === 2) return;                // plays an effect's sound
   if (cfg.sound === 'Off' || quiet) return;
   try {
     audio ??= new AudioContext(); const now = audio.currentTime + 0.005;
@@ -4260,12 +4542,12 @@ function paintTrail(name, pts, t) {
   ctx.restore();
 }
 const flight = []; let flightId = 0;
-function trackBall() { if (ball.held) { flight.length = 0; return; } if (++flightId % 3 === 0 && !(flight[0] && Math.hypot(flight[0].x - ball.x, flight[0].y - ball.y, flight[0].z - ball.z) < 1.5)) { flight.unshift({ x: ball.x, y: ball.y, z: ball.z, id: flightId / 3 }); } if (flight.length > (ball.live ? 34 : 14)) flight.length -= Math.min(2, flight.length); }
+function trackBall() { if (ball.heldBy) { flight.length = 0; return; } if (++flightId % 3 === 0 && !(flight[0] && Math.hypot(flight[0].x - ball.x, flight[0].y - ball.y, flight[0].z - ball.z) < 1.5)) { flight.unshift({ x: ball.x, y: ball.y, z: ball.z, id: flightId / 3 }); } if (flight.length > (ball.live ? 34 : 14)) flight.length -= Math.min(2, flight.length); }
 
 // ---- Shot feedback: how your timing was and how open you were. Goes wherever you put it (Settings, Shot feedback)
 const feedback = { life: 0, green: false, timing: '', color: '#fff', cover: '', feet: 0 };
 const FB_SPOTS = { Middle: [50, 45], Top: [50, 11], Bottom: [50, 90], Left: [13, 48], Right: [87, 48] };
-function showFeedback(result, green) { if (quiet) return; Object.assign(feedback, { life: 1.7, green, timing: green ? 'Perfect' : result.text, color: result.color, cover: 'Wide Open', feet: Math.round(toHoop().far / 19.8) }); }
+function showFeedback(result, green) { if (quiet || who === 2) return; Object.assign(feedback, { life: 1.7, green, timing: green ? 'Perfect' : result.text, color: result.color, cover: 'Wide Open', feet: Math.round(toHoop().far / 19.8) }); }
 function paintFeedback(x, y, k, f) {
   const w = 208, h = 62, c = f.green ? '#3dff7a' : f.color, age = 1.7 - f.life, pop = age < 0.14 ? 0.7 + age / 0.14 * 0.36 : 1.06 - Math.min(0.06, (age - 0.14) * 0.5);
   ctx.save(); ctx.globalAlpha *= Math.min(1, f.life * 3.5); ctx.translate(x, y); ctx.scale(k * pop, k * pop);
@@ -4310,12 +4592,12 @@ function drawShelfDemo(key, name) {
 function drawBall() {
   const solid = is3();
   const trail = (i, r, color, rise = 0) => {       // where the ball was a moment ago
-    const t = ball.held ? 0 : i * 0.016, q = project(ball.x - ball.vx * t, ball.y - (ball.vy - BALL_GRAVITY * t / 2) * t - rise, ball.z - ball.vz * t);
+    const t = ball.heldBy ? 0 : i * 0.016, q = project(ball.x - ball.vx * t, ball.y - (ball.vy - BALL_GRAVITY * t / 2) * t - rise, ball.z - ball.vz * t);
     circle(q.x, q.y, r * q.s * (solid ? 0.7 : 1), color);
   };
-  if (cfg.trail !== 'Classic') { if (!ball.held) paintTrail(cfg.trail, flight.map(p => ({ ...project(p.x, p.y, p.z), id: p.id })).filter(p => p.s > 0 && p.s < 5).slice(solid ? 2 : 0), performance.now() / 1000); }
+  if (cfg.trail !== 'Classic') { if (!ball.heldBy) paintTrail(cfg.trail, flight.map(p => ({ ...project(p.x, p.y, p.z), id: p.id })).filter(p => p.s > 0 && p.s < 5).slice(solid ? 2 : 0), performance.now() / 1000); }
   else if (ball.green && ball.live) for (let i = 7; i > (solid ? 1 : 0); i--) trail(i, BALL_R + 2 - i * 1.6, solid ? '#3dff7a4d' : '#3dff7a66');
-  else if (streak >= 3 && !(solid && ball.held)) for (let i = 4; i > (solid ? 1 : 0); i--) trail(i, BALL_R + 3 - i * 2, i % 2 ? '#ffcf3a88' : '#ff5a1f88', i * 2);
+  else if (streak >= 3 && !(solid && ball.heldBy)) for (let i = 4; i > (solid ? 1 : 0); i--) trail(i, BALL_R + 3 - i * 2, i % 2 ? '#ffcf3a88' : '#ff5a1f88', i * 2);
   if (solid) return;                               // the ball itself is part of the 3D world
   const sx = ball.x, sy = project(ball.x, ball.y, ball.z).y;
   ctx.save(); ctx.translate(sx, sy); ctx.rotate(ball.spin);
@@ -4556,14 +4838,20 @@ function drawMenu() {
       drawIcon('crown', x + 24, top + 14, q.color); text(rankName().toUpperCase(), x + 54, top + 27, 38, q.color, 'left'); text(`${coins(rep.points)} REP`, x + w, top + 27, 18, '#fff', 'right');
       ctx.fillStyle = '#ffffff22'; slant(x, top + 44, w, 14, 5); ctx.fill(); ctx.fillStyle = q.color; slant(x, top + 44, Math.max(14, w * (rep.points - from) / (to - from)), 14, 5); ctx.fill();
       text(next ? `${coins(next.at - rep.points)} to ${next.name}` : `${coins(to - rep.points)} to Legend ${legendLevel() + 2}: ${coins(LEVEL_COINS)} coins`, x, top + 82, 15, '#ffffffbb', 'left');
-      text('You\'ll earn rep and coins in online games, once they\'re here', x, top + 106, 15, '#ffffff88', 'left');
+      text('You earn rep and coins with every bucket in Quick Matchmaking', x, top + 106, 15, '#ffffff88', 'left');
     }
   }
   if (screen === 'match') {
     const age = (performance.now() - matchStart) / 1000;
-    text(age < 1.5 ? 'Finding a court' + '.'.repeat(1 + Math.floor(age * 3) % 3) : 'Court found!', x, 260, 28, age < 1.5 ? '#fff' : '#3ddc74', 'left');
-    ctx.fillStyle = '#ffffff22'; slant(x, 280, w, 12, 5); ctx.fill(); ctx.fillStyle = '#3ddc74'; slant(x, 280, Math.max(12, w * clamp(age / 1.8, 0, 1)), 12, 5); ctx.fill();
-    text('No online yet: solo court. Badges count, rep and coins don\'t', x, 325, 16, '#ffffff99', 'left');
+    const found = age > 1.6, f = foe.build;
+    text(found ? 'Opponent found!' : 'Finding an opponent' + '.'.repeat(1 + Math.floor(age * 3) % 3), x, 240, 28, found ? '#3ddc74' : '#fff', 'left');
+    ctx.fillStyle = '#ffffff22'; slant(x, 258, w, 12, 5); ctx.fill(); ctx.fillStyle = '#3ddc74'; slant(x, 258, Math.max(12, w * clamp(age / 4.1, 0, 1)), 12, 5); ctx.fill();
+    if (found) {
+      text(`${foe.name}`, x, 316, 34, '#ff8a8a', 'left'); text('AI player', x, 338, 15, '#ffffff99', 'left'); text(`${foe.ovr} OVR`, x + w, 316, 34, '#ffd24a', 'right');
+      text(`${f.pos}   ${feet(f.height)}   ${f.weight} lb   ${f.skill}`, x, 366, 18, '#fff', 'left');
+      ['three', 'mid', 'dunk', 'handles', 'perimeter', 'block'].forEach((k, i) => { const cx = x + i % 3 * w / 3, y = 396 + Math.floor(i / 3) * 24; text(['3PT', 'Mid', 'Dunk', 'Handle', 'Perim D', 'Block'][i], cx, y, 14, '#ffffff99', 'left'); text(String(f[k]), cx + w / 3 - 26, y, 16, '#fff', 'right'); });
+    }
+    text('1 on 1, first to 21. Make it and the other side gets the ball', x, 456, 15, '#ffffff99', 'left');
   }
   if (screen === 'moves') drawMoveList();
   if (screen === 'camera') text(is3() ? 'In a game, press C to switch angles' : 'Set Player graphics to 3D to use these', x, 390, 16, '#ffffffbb', 'left');
@@ -4586,7 +4874,7 @@ function drawMenu() {
       const worn = cfg[shopKey], trying = screen === 'closet' && (over.item || over.show);
       if (trying) cfg[shopKey] = trying;       // try it on before you buy
       const show = () => drawPreview(stage(), 488, screen === 'main' ? 2.2 : stage() < 700 ? 1.75 : 2, screen === 'emotes' ? over.id || landing : null);
-      if (over.build) as(over.build(), show); else show();
+      if (screen === 'match' && performance.now() - matchStart > 1600) asFoe(show); else if (over.build) as(over.build(), show); else show();
       if (trying) cfg[shopKey] = worn;
     }
   }
@@ -4610,6 +4898,7 @@ function drawScene() {
     drawCourt(); drawHoopBack();
     if (state === 'menu') { drawHoopFront(); return drawMenu(); }
     drawGoat();
+    if (foe.on) asFoe(() => { ctx.save(); ctx.translate(0, player.z * FLAT_DEPTH); drawPlayer(); ctx.restore(); });
     ctx.save(); ctx.translate(0, player.z * FLAT_DEPTH); drawPlayer(); ctx.restore();
     drawBall(); drawHoopFront();
   }
@@ -4625,6 +4914,9 @@ function drawScene() {
   } else if (mode === 'practice') {
     text('PRACTICE', 24, 42, 28, '#7dffa8', 'left');
     text(`${makes} of ${shots} made`, 24, 68, 16, '#ffffffbb', 'left');
+  } else if (foe.on) {
+    text(`YOU ${score}`, 24, 42, 28, '#7dffa8', 'left'); text(`${foe.score} AI`, 250, 42, 28, '#ff8a8a', 'right');
+    text(`${foe.name}  ${foe.ovr} ${foe.build.pos}  ${foe.build.skill}`, 24, 68, 14, '#ffffffcc', 'left');
   } else {
     text(`SCORE ${score}`, 24, 42, 28, '#fff', 'left');
     text(`BEST ${best}`, 24, 68, 16, '#ffffffbb', 'left');
@@ -4632,6 +4924,11 @@ function drawScene() {
   text(is3() ? `Esc: menu    C: camera (${cfg.camera})` : 'Esc: menu', 24, 90, 13, '#ffffff88', 'left');
   if (flash.life > 0) { ctx.globalAlpha = Math.min(1, flash.life * 2); text(`+${flash.rep} REP`, 250, 40, 17, rank().color, 'right'); text(`+${flash.coins} coins`, 250, 62, 14, '#ffd24a', 'right'); ctx.globalAlpha = 1; }
   if (clockOn()) text(String(Math.ceil(timeLeft)), W / 2, 50, 40, timeLeft <= 10 ? '#ff6b6b' : '#fff');
+  if (foe.on) {
+    const q = project(foe.player.x, FLOOR, foe.player.z); if (q.s > 0) text(`${foe.name} (AI)`, q.x, q.y + 24 * Math.max(0.7, q.s), 13, '#ffffffcc');
+    if (match.clear === 1 && ball.heldBy === 1) text('Take it back past the 3-point line', W / 2, 470, 19, '#ffd24a');
+    else if (ball.heldBy === 2) text(padName ? `${isSony() ? 'Square' : 'X'}: steal    ${isSony() ? 'Triangle' : 'Y'}: jump to block` : 'S: steal    Space: jump to block', W / 2, 526, 14, '#ffffff99');
+  }
   if (message.life > 0) {
     ctx.globalAlpha = Math.min(1, message.life * 2);
     ctx.lineJoin = 'round'; ctx.lineWidth = 7; ctx.strokeStyle = '#14121fcc'; ctx.font = face(34); ctx.textAlign = 'center';
@@ -4642,6 +4939,11 @@ function drawScene() {
   }
   if (state === 'play') return;
   ctx.fillStyle = '#14121fcc'; ctx.fillRect(0, 0, W, H);
+  if (foe.on) {
+    const won = score > foe.score, tie = score === foe.score;
+    text(tie ? 'TIE GAME' : won ? 'YOU WIN' : 'YOU LOSE', W / 2, 185, 66, tie ? '#ffb03a' : won ? '#3ddc74' : '#ff6b6b'); text(`${score} - ${foe.score}`, W / 2, 255, 44); text(`against ${foe.name}, a ${foe.ovr} overall AI`, W / 2, 300, 22, '#ffffffcc');
+    text('Press ENTER for a rematch', W / 2, 385, 30, '#7dffa8'); text('Esc for the main menu', W / 2, 420, 20, '#ffffffbb'); return;
+  }
   text('GAME OVER', W / 2, 185, 66, '#ffb03a');
   text(`You scored ${score}`, W / 2, 255, 36);
   text(score > 0 && score === best ? 'That is your best score!' : `Best: ${best}`, W / 2, 300, 24, '#ffffffcc');
@@ -4679,8 +4981,8 @@ function frame(now) {
   if (fancy && state === 'play' && gl3) {          // about two seconds of slow frames in a row
     pace += (Math.min(100, gap) - pace) * 0.05; paced = pace > 30 ? paced + 1 : 0; if (paced > 60) fancy = false;
   }
-  while (bank >= STEP) { if (state === 'play') { stepKeys(STEP); step(STEP); if (teaching()) stepCoach(STEP); } else if (inStore() && is3()) runDemo(STEP); else if (making()) stepMaker(STEP); bank -= STEP; }
-  if (state === 'menu' && screen === 'match' && performance.now() - matchStart > 1900) startGame('play');
+  while (bank >= STEP) { if (state === 'play') { stepKeys(STEP); step(STEP); if (foe.on) stepFoe(STEP); if (teaching()) stepCoach(STEP); } else if (inStore() && is3()) runDemo(STEP); else if (making()) stepMaker(STEP); bank -= STEP; }
+  if (state === 'menu' && screen === 'match' && performance.now() - matchStart > 4200) startGame('play', true);
   draw(); if (teaching()) drawCoach(); else if (state !== 'menu') drawLandingMenu();
   drawIntro(now);
   requestAnimationFrame(frame);
