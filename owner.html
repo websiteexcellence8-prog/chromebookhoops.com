@@ -92,7 +92,8 @@ const CHOICES = {
   tone: ['Brown', 'Deep', 'Dark', 'Tan', 'Light', 'Fair'], eyes: ['Brown', 'Hazel', 'Green', 'Blue'], brows: ['Medium', 'Thick', 'Thin'],
   nose: ['Medium', 'Wide', 'Narrow'], lips: ['Medium', 'Full', 'Thin'], jaw: ['Medium', 'Strong', 'Slim'], 
   head: ['Wide', 'Extra Wide', 'Medium', 'Slim'], cheeks: ['Medium', 'High', 'Full', 'Lean'], eyeshape: ['Medium', 'Round', 'Narrow'],
-  hair: ['Low Cut', 'Skin Fade', 'Waves', 'Short Fro', 'Big Afro', 'Braids', 'Long Braids', 'Short Dreads', 'Long Dreads', 'Pop Smoke Braids', 'Freeform Dreads', 'Curly Afro'], ears: ['None', 'Diamond Studs', 'Gold Studs', 'Gold Hoops', 'Silver Hoops', 'Cross Earrings'], beard: ['Chin Beard', 'Goatee', 'Full Beard', 'Stubble', 'None'],
+  face: ['Face 1', 'Face 2', 'Face 3', 'Face 4', 'Face 5', 'Face 6'],
+  hair: ['No Hair', 'Low Cut', 'Skin Fade', 'Waves', 'Short Fro', 'Big Afro', 'Braids', 'Long Braids', 'Short Dreads', 'Long Dreads', 'Pop Smoke Braids', 'Freeform Dreads', 'Curly Afro'], ears: ['None', 'Diamond Studs', 'Gold Studs', 'Gold Hoops', 'Silver Hoops', 'Cross Earrings'], beard: ['Chin Beard', 'Goatee', 'Full Beard', 'Stubble', 'None'],
   sound: ['On', 'Off'], clock: ['Off', 'On'], green: ['Huge', 'Medium', 'Small'], graphics: ['3D', 'Flat'],
   jumper: ['Patty Mills', 'Stephen Curry', 'Kevin Durant', 'Ray Allen', 'Michael Porter Jr.'],
   dribble: ['Basic', 'Ja Morant', 'Zach LaVine', 'Kyrie Irving', 'Giannis', 'My Dribble', 'Quick', 'Trae Young', 'Derrick Rose', 'Street'],
@@ -164,7 +165,7 @@ function changeOutfit(by) {
 }
 
 // Ready-made faces. "My Face" is whatever you made yourself, kept safe while you try the others
-const FACE_KEYS = ['tone', 'head', 'eyes', 'eyeshape', 'brows', 'nose', 'lips', 'cheeks', 'jaw', 'hair', 'beard'];
+const LOOK_KEYS = ['tone', 'head', 'eyes', 'eyeshape', 'brows', 'nose', 'lips', 'cheeks', 'jaw', 'hair', 'beard'], FACE_KEYS = LOOK_KEYS.filter(k => k !== 'hair');      // changing the face never changes the hairstyle
 const FACES = Object.fromEntries(Object.entries({
   'Player Model': ['Brown', 'Medium', 'Brown', 'Medium', 'Medium', 'Medium', 'Medium', 'Medium', 'Medium', 'Pop Smoke Braids', 'None'],
   Rookie:     ['Brown', 'Medium', 'Brown', 'Round', 'Thin', 'Medium', 'Medium', 'Full', 'Slim', 'Low Cut', 'None'],
@@ -175,7 +176,7 @@ const FACES = Object.fromEntries(Object.entries({
   Lockdown:   ['Deep', 'Wide', 'Brown', 'Narrow', 'Medium', 'Medium', 'Full', 'High', 'Strong', 'Skin Fade', 'Stubble'],
   Streetball: ['Brown', 'Extra Wide', 'Hazel', 'Round', 'Medium', 'Wide', 'Medium', 'Medium', 'Medium', 'Short Fro', 'Full Beard'],
   'Ice Cold': ['Fair', 'Wide', 'Blue', 'Narrow', 'Thin', 'Narrow', 'Medium', 'Lean', 'Strong', 'Low Cut', 'None'],
-}).map(([name, looks]) => [name, Object.fromEntries(FACE_KEYS.map((k, i) => [k, looks[i]]))]));
+}).map(([name, looks]) => [name, Object.fromEntries(LOOK_KEYS.map((k, i) => [k, looks[i]]).filter(([k]) => k !== 'hair'))]));
 let myFace = null;
 try { const f = JSON.parse(localStorage.getItem('hoops-face')); if (f && FACE_KEYS.every(k => CHOICES[k].includes(f[k]))) myFace = f; } catch {}
 const faceName = () => Object.keys(FACES).find(n => FACE_KEYS.every(k => cfg[k] === FACES[n][k])) || 'My Face';
@@ -183,7 +184,7 @@ function changeFace(by) {
   const now = faceName();
   if (now === 'My Face') { myFace = Object.fromEntries(FACE_KEYS.map(k => [k, cfg[k]])); try { localStorage.setItem('hoops-face', JSON.stringify(myFace)); } catch {} }
   const names = [...(myFace ? ['My Face'] : []), ...Object.keys(FACES)], next = names[(names.indexOf(now) + by + names.length) % names.length];
-  Object.assign(cfg, next === 'My Face' ? myFace : FACES[next]);
+  { const f = next === 'My Face' ? myFace : FACES[next]; for (const k of FACE_KEYS) cfg[k] = f[k]; }
   change('hat', 0);                     // saves everything
 }
 
@@ -650,9 +651,9 @@ const MENUS = {
     option('shoes', 'Shoes'), option('tattoos', 'Tattoos'), opens('Get more clothes', 'clothes'), BACK,
   ] },
   face: { get title() { return welcome ? 'YOUR FACE' : 'FACE'; }, back: 'player', get rows() { return [
-    { label: 'Face preset', value: faceName, act: changeFace },
-    option('head', 'Head width'), option('tone', 'Skin tone'), option('eyes', 'Eye color'), option('eyeshape', 'Eye shape'), option('brows', 'Eyebrows'), option('nose', 'Nose'),
-    option('lips', 'Lips'), option('cheeks', 'Cheeks'), option('jaw', 'Jaw'), option('hair', 'Hair'), option('beard', 'Beard'), option('ears', 'Earrings'), welcome ? { label: 'Done, let me play', act: endWelcome } : BACK,
+    ...(heroOn() ? [option('face', 'Face')] : []), option('hair', 'Hairstyle'), { label: 'Face details', value: faceName, act: changeFace },
+    option('head', 'Head width'), ...(heroOn() && cfg.face !== 'Face 1' ? [] : [option('tone', 'Skin tone')]), option('eyes', 'Eye color'), option('eyeshape', 'Eye shape'), option('brows', 'Eyebrows'), option('nose', 'Nose'),
+    option('lips', 'Lips'), option('cheeks', 'Cheeks'), option('jaw', 'Jaw'), option('beard', 'Beard'), option('ears', 'Earrings'), welcome ? { label: 'Done, let me play', act: endWelcome } : BACK,
   ]; } },
   animations: { title: 'ANIMATIONS', back: 'style', rows: [
     clip('jumper', 'Jump shot'), clip('dribble', 'Dribble style'), clip('move', 'Dribble move (D)'), clip('stepback', 'Step back (A)'), clip('dunk', 'Dunk'),
@@ -2106,7 +2107,7 @@ const foe = { on: false, name: '', ovr: 80, score: 0, build: { ...STOCK }, cfg: 
 const FOE_NAMES = ['Dre', 'Marcus', 'Tez', 'Jaylen', 'Big Mike', 'Kobi', 'Rico', 'Smooth', 'Deuce', 'Tank', 'Malik', 'Ace', 'Zo', 'Trey', 'Nate', 'Pooh', 'Quan', 'Slim', 'Juice', 'Cam', 'Bones', 'Flash', 'Duke', 'Ty'];
 const any = list => list[Math.floor(Math.random() * list.length)], between = (a, b) => a + Math.random() * (b - a);
 const newBrain = () => ({ steer: [0, 0, 0], sprint: false, keys: { Space: false }, hold: 0, next: 0.4, plan: '', side: 1, stuck: 0, moveWait: 0.5, release: 1, seen: [], react: 0.2, jumped: false, poke: 1, saw: null, pull: false });
-const SWAP = [...WEAR, ...FACE_KEYS, 'ears', 'jumper', 'dribble', 'move', 'stepback', 'dunk', 'green'];
+const SWAP = [...WEAR, ...LOOK_KEYS, 'ears', 'jumper', 'dribble', 'move', 'stepback', 'dunk', 'green'];
 function asFoe(run) {                            // everything inside happens as the AI
   if (who === 2) return run();
   const mine = { ...build }, myCfg = {}, keepGoat = goat, keepFx = hoopFx, myLanding = landing, look = [bodySkin, bodyKey, bodySize, bodyBuilt, headKey, headData, headIndex];
@@ -2791,7 +2792,10 @@ function hairLayers(rows, cols, layers, from, to, grow, wrap = true, size = 9, a
 
 // ---- Head: put together once per look, then just moved into place every frame
 const TONES = { Brown: '#8f5636', Deep: '#5a3422', Dark: '#70422a', Tan: '#b57a50', Light: '#d6a17c', Fair: '#ecc3a3' };
-const skinTone = () => TONES[cfg.tone];
+const FACE_ART = { 'Face 1': ['face_1.jpg', 2048], 'Face 2': ['face_2.webp', 1024], 'Face 3': ['face_3.webp', 1024], 'Face 4': ['face_4.jpg', 2048], 'Face 5': ['face_5.jpg', 2048], 'Face 6': ['face_6.webp', 1024] };      // [picture, how big it goes on the graphics chip]
+const FACE_SKIN = { 'Face 2': [0.60, 0.55, 0.52], 'Face 3': [1.42, 1.48, 1.50], 'Face 4': [0.80, 0.77, 0.75], 'Face 5': [2.35, 2.70, 2.85], 'Face 6': [2.00, 2.36, 2.38] };      // what the body's skin is multiplied by to match
+const faceSkin = () => heroOn() ? FACE_SKIN[hero.face] : undefined;
+const skinTone = () => { const k = faceSkin(); return k ? '#' + rgb(TONES.Brown).map((v, i) => Math.round(255 * Math.min(1, (v ** 2.2 * k[i]) ** (1 / 2.2))).toString(16).padStart(2, '0')).join('') : TONES[cfg.tone]; };
 const headWide = () => ({ 'Extra Wide': 1.12, Wide: 1.06, Medium: 1, Slim: 0.95 })[cfg.head];     // side to side
 // height, half width, front, back, how much the ring rises toward the back (jawline)
 const SKULL = [
@@ -2835,7 +2839,8 @@ function buildHead() {
       return [k * long * (0.7 + under * 0.4), stub ? k * 0.5 : clamp(k * 1.35, 0, 0.97)];
     }, false, 13, Math.PI / 2 - 1.95, Math.PI / 2 + 1.95, 0.05);
   }
-  if (cfg.hair === 'Pop Smoke Braids' && cfg.hat !== 'Godz Pharaoh' && !COVERS.includes(cfg.hat)) { if (!fitted) popSmoke(); }      // the realistic player wears the model's own
+  if (cfg.hair === 'No Hair') { /* bare head */ }
+  else if (cfg.hair === 'Pop Smoke Braids' && cfg.hat !== 'Godz Pharaoh' && !COVERS.includes(cfg.hat)) { if (!fitted) popSmoke(); }      // the realistic player wears the model's own
   else if (fitted && cfg.hair === 'Curly Afro' && cfg.hat !== 'Godz Pharaoh' && !COVERS.includes(cfg.hat)) maskCurls();
   else if (cfg.hat !== 'Godz Pharaoh') {               // clean hairline, shorter at the sides
     const big = cfg.hair === 'Big Afro', curly = cfg.hair === 'Curly Afro', fro = big || curly || cfg.hair === 'Short Fro', fade = cfg.hair === 'Skin Fade', rows = cfg.hair.includes('Braids'), free = cfg.hair === 'Freeform Dreads', waves = cfg.hair === 'Waves', covered = COVERS.includes(cfg.hat), dread = cfg.hair.includes('Dreads');
@@ -2935,7 +2940,7 @@ function beardAt(away, a, h, painted = true) {                   // 0 = bare ski
 const shade = (hex, k) => '#' + rgb(hex).map(v => Math.round(clamp(v * k, 0, 1) * 255).toString(16).padStart(2, '0')).join('');
 let headKey = '', headData = null, headIndex = null;
 function placeHead(origin, cl, sl) {
-  const key = [cfg.tone, cfg.jaw, cfg.nose, cfg.lips, cfg.cheeks, cfg.eyeshape, cfg.hair, cfg.beard, cfg.hat, cfg.ears, cfg.brows, fitted, detail].join();
+  const key = [skinTone(), cfg.jaw, cfg.nose, cfg.lips, cfg.cheeks, cfg.eyeshape, cfg.hair, cfg.beard, cfg.hat, cfg.ears, cfg.brows, fitted, detail].join();
   if (key !== headKey) {
     const n = mesh.n, i = mesh.i;
     buildHead();
@@ -3303,7 +3308,7 @@ function sculpt(cell, only = 99) {               // only: how many new pieces to
     if (kind === 1) return inkUV(INK_ARM)(clamp((p.ad + 5) / 63, 0, 1), Math.acos(clamp(p.f / (Math.hypot(p.f, p.ax) || 1), -1, 1)) / 6.2832);
     if (kind === 2) return inkUV(INK_BODY)(clamp((p.h + 5) / 53.5, 0, 1), Math.acos(clamp(p.r / (15.5 * wide * F.shape(p.h)), -1, 1)) / 6.2832);
   };
-  const before = parts.length; add((fitted ? ['skin', worn, !!sleeve] : ['skin', cfg.tone, cfg.tattoos, worn, sleeve, legFrom]).join(), B.bare, [-19 * deep * F.type.chest, bottom, 0], [19 * deep * F.type.chest, 61, reach[0]], [...(fitted ? [] : art ? [inkArm, H(48)] : inked() || worn ? [] : [chestDot]), A(56.6), L(70.5), L(legFrom)], p => {
+  const before = parts.length; add((fitted ? ['skin', worn, !!sleeve] : ['skin', skinTone(), cfg.tattoos, worn, sleeve, legFrom]).join(), B.bare, [-19 * deep * F.type.chest, bottom, 0], [19 * deep * F.type.chest, 61, reach[0]], [...(fitted ? [] : art ? [inkArm, H(48)] : inked() || worn ? [] : [chestDot]), A(56.6), L(70.5), L(legFrom)], p => {
     if (p.am > 0.5 && p.ad > 56.6) return null;
     if (p.lm > 0.5 && (p.ld > 70.5 || p.ld < legFrom)) return null;
     if (p.h < 6.4 && p.am < 0.5 && p.lm <= 0.5) return null;
@@ -3397,7 +3402,7 @@ function sculpt(cell, only = 99) {               // only: how many new pieces to
 }
 let bodySize = '';
 function bodySkinNow() {
-  const size = fitted ? 'fitted' : [build.weight, build.height, build.wing, makerRow().body || build.body].join(), key = [size, cfg.tone, cfg.shirt, cfg.pants, cfg.sleeves, cfg.tattoos].join(), fine = detail >= 1 ? 1.25 : 1.8, now = performance.now();
+  const size = fitted ? 'fitted' : [build.weight, build.height, build.wing, makerRow().body || build.body].join(), key = [size, skinTone(), cfg.shirt, cfg.pants, cfg.sleeves, cfg.tattoos].join(), fine = detail >= 1 ? 1.25 : 1.8, now = performance.now();
   if (key !== bodyKey) {
     const sliding = bodySkin && size !== bodySize && now - bodyBuilt < 900;      // sliding through sizes: rough now, sharp once you stop
     bodySkin = sculpt(sliding ? 2.6 : fine); bodySkin.cell = sliding ? 2.6 : fine; bodyKey = key; bodySize = size; bodyBuilt = performance.now();
@@ -3698,7 +3703,7 @@ function paintInk(a) {
 // ---------- Your player: player_with_braids.glb, body and braids in one file ----------
 // The file is used exactly as it is. Set NEW_PLAYER to false to bring the old body back.
 const NEW_PLAYER = true, HERO_FILE = 'player_with_braids.glb', HERO_K = 79;      // game units in a meter
-const hero = { ready: false, names: [], parent: [], rest: [], at: {}, turn: [], pos: [], bones: new Float32Array(83 * 8), tip: [0, 0, 0], short: {}, braids: [], last: 0 };
+const hero = { ready: false, face: 'Face 1', names: [], parent: [], rest: [], at: {}, turn: [], pos: [], bones: new Float32Array(83 * 8), tip: [0, 0, 0], short: {}, braids: [], last: 0 };
 const heroOn = () => NEW_PLAYER && hero.ready && who === 1 && is3(), heroComing = () => NEW_PLAYER && !hero.ready && !hero.failed && who === 1 && is3();
 const HERO_RADIUS = 0.27 * HERO_K;               // half his width at the shoulders
 const fromFile = p => [p[2] * HERO_K, p[1] * HERO_K, -p[0] * HERO_K];      // the file faces +Z, the game's bodies face +X
@@ -3797,7 +3802,7 @@ function growChest(part) {                       // the bare chest, melted into 
 function heroLook() {                            // every choice his skin and face need, as numbers for the graphics chip
   const lin = hex => rgb(hex).map(v => v ** 2.2), t = lin(skinTone()), t0 = lin(TONES.Brown), shirt = SHIRTS[cfg.shirt], iris = { Hazel: '#8a7434', Green: '#5f8f58', Blue: '#6f9ccc' }[cfg.eyes], ends = cfg.shirt === 'None' || !shirt.sleeve ? 0 : shirt.sleeve === 1 ? 52.5 : shirt.sleeve * UPPER;
   return {
-    tint: [...t.map((v, i) => v > t0[i] ? (v / t0[i]) ** 0.6 : v / t0[i]), inked() ? 4 : halfInk() ? 3 : oneArm() ? 2 : artInk() ? 1 : 0], plain: [...hero.plain, cfg.shirt === 'None' ? 1 : 0, 0], tone: [...t, cfg.tattoos === 'Spread of Darkness' ? 1 : 0],
+    tint: [...(faceSkin() || t.map((v, i) => v > t0[i] ? (v / t0[i]) ** 0.6 : v / t0[i])), inked() ? 4 : halfInk() ? 3 : oneArm() ? 2 : artInk() ? 1 : 0], plain: [...hero.plain, cfg.shirt === 'None' ? 1 : 0, 0], tone: [...t, cfg.tattoos === 'Spread of Darkness' ? 1 : 0],
     shape: [{ Medium: 0, Wide: 0.24, Narrow: -0.2 }[cfg.nose], { Medium: 0, Full: 1, Thin: -0.8 }[cfg.lips], { Medium: 0, High: 1, Full: 2, Lean: 3 }[cfg.cheeks], { Medium: 0, Strong: 0.08, Slim: -0.08 }[cfg.jaw]],
     more: [({ 'Extra Wide': 1.12, Wide: 1.06, Medium: 1, Slim: 0.95 })[cfg.head], { Medium: 0, Round: 0.2, Narrow: -0.22 }[cfg.eyeshape], ends ? 124.7 - (ends - 4) * 0.765 : cfg.shirt === 'White City Jersey' ? 999 : 998, cfg.pants === 'Godz Pants' ? 34 : PANTS[cfg.pants].long ? 1 : cfg.sleeves.endsWith('(Both)') ? -1 : cfg.sleeves.endsWith('(One)') ? -2 : 0],      // head width, lids, skin above this is under a sleeve, legs under long pants
     iris: iris ? [...lin(iris), 1] : [0, 0, 0, 0] };
@@ -4073,7 +4078,7 @@ const HERO_FRAGMENT = `
         float melt = how.y == 1.0 && how.z > -0.5 ? plain.z * smoothstep(17.4, 13.6, side) * smoothstep(129.5, 125.0, rest.y) * smoothstep(100.0, 104.0, rest.y) : 0.0; if (melt > 0.0) ink.rgb = mix(ink.rgb, texture2D(art, plain.xy).rgb, melt);      // fades into the bare chest
         vec3 base = pow(ink.rgb, vec3(2.2)) * dye, N = normalize(n); float dry = 0.0;
         if (how.y == 1.0) {
-          vec3 q = (rest - vec3(4.662, 142.94, 0.0)) / 0.744; bool head = q.y > -12.0 && side < 11.0; base *= tint.rgb;
+          vec3 q = (rest - vec3(4.662, 142.94, 0.0)) / 0.744; bool head = q.y > -12.0 && side < 11.0; base *= plain.w > 0.5 ? vec3(1.0) : tint.rgb;
           float jaw = mix(-5.3, -12.2, clamp(q.x / 10.0, 0.0, 1.0)), below = onArm > 0.5 ? 1.0 : 1.0 - smoothstep(jaw - 0.35, jaw + 0.35, q.y);
           if (tint.w > 0.5 && below > 0.0) {           // tattoos, up to the jaw
             bool right = rest.z > 0.0; float d = (124.7 - rest.y) * 1.305;
@@ -4287,10 +4292,21 @@ const gl3 = (() => {
       const prog = gl.createProgram(), sizes = [['pos0', 3], ['normal', 3], ['joint', 4], ['weight', 4], ['uv', 2]];
       gl.attachShader(prog, make(gl.VERTEX_SHADER, HERO_VERTEX)); gl.attachShader(prog, make(gl.FRAGMENT_SHADER, slope + `precision ${fine} float;` + HERO_FRAGMENT)); sizes.forEach(([name], i) => gl.bindAttribLocation(prog, i, name)); gl.linkProgram(prog);
       if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
-      const spot = name => gl.getUniformLocation(prog, name), bones = spot('bones'), color = spot('color'), how = spot('how'), looks = ['tint', 'shape', 'more', 'iris', 'tone', 'plain'].map(k => [k, spot(k)]), maskTex = picture();
+      const spot = name => gl.getUniformLocation(prog, name), bones = spot('bones'), color = spot('color'), how = spot('how'), looks = ['tint', 'shape', 'more', 'iris', 'tone', 'plain'].map(k => [k, spot(k)]), plainAt = spot('plain'), maskTex = picture();
       gl.useProgram(prog); gl.uniform1i(spot('art'), 3); gl.uniform1i(spot('bumps'), 4); gl.uniform1i(spot('shine'), 5); gl.uniform1i(spot('mask'), 6); gl.uniform1i(spot('print'), 0); gl.useProgram(now.prog);
       forHero = { prog, at: Object.fromEntries(names.map(k => [k, spot(k)])) };
+      const faceParts = parts.filter(p => p.name === 'Body_Headskin' || p.like?.name === 'Body_Headskin'); let wanted = '', faceTex = null;
+      const wearFace = async () => {
+        const name = wanted = cfg.face, [file, size] = FACE_ART[name];
+        try {
+          const r = await fetch(file); if (!r.ok) throw new Error(file + ' ' + r.status);
+          const img = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none', resizeWidth: size, resizeHeight: size }); if (wanted !== name) return img.close();
+          gl.activeTexture(gl.TEXTURE3); const tex = picture(); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, img); gl.generateMipmap(gl.TEXTURE_2D); gl.activeTexture(gl.TEXTURE0); img.close();
+          for (const p of faceParts) p.art = tex; if (faceTex) gl.deleteTexture(faceTex); faceTex = tex; hero.face = name;      // skin and face change together
+        } catch (err) { console.warn('Face picture did not load:', err); }
+      };
       hero.draw = () => {
+        if (cfg.face !== wanted) wearFace();
         const bind = b => { gl.bindBuffer(gl.ARRAY_BUFFER, b[0]); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, b[1]); let off = 0; sizes.forEach(([, size], i) => { gl.vertexAttribPointer(i, size, gl.FLOAT, false, 64, off); off += size * 4; }); };
         human('hero'); bind(buffers); const look = heroLook(), knit = { Gold: [0.62, 0.40, 0.05, 1], Black: [0.008, 0.008, 0.010, 1] }[cfg.sleeves.split(' ')[0]] || [1, 1, 1, 1], ankle = inked() ? [0.006, 0.006, 0.006, 1] : [...rgb(skinTone()).map(v => v ** 2.2), 1]; for (const [k, at] of looks) gl.uniform4fv(at, look[k]);
         gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, maskTex); if (hero.masked) { hero.masked = false; gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, mask); gl.generateMipmap(gl.TEXTURE_2D); }
@@ -4299,6 +4315,7 @@ const gl3 = (() => {
           if (!heroShows(p.name)) continue; if (p.own) bind(p.own);
           if (p.name === 'Chest' && p.made !== hero.chest) { const c = hero.chest.grown ??= growChest(hero.chest); p.made = hero.chest; p.count = c[1].length; gl.bufferData(gl.ARRAY_BUFFER, c[0], gl.STATIC_DRAW); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, c[1], gl.STATIC_DRAW); }
           gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, p.art); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, p.bumps); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, p.shine);
+          if (p.kind === 1) gl.uniform4fv(plainAt, [look.plain[0], look.plain[1], look.plain[2], hero.face !== 'Face 1' && faceParts.includes(p) ? 1 : 0]);
           gl.uniform4fv(color, p.name === 'Body_Sock' && (bareAnkles() || look.more[3] < -0.5) ? (look.more[3] < -0.5 ? knit : ankle) : p.color); gl.uniform4fv(how, [p.rough, p.name === 'Body_Eye' ? 3 : p.name === 'Body_Sock' ? 4 : p.kind, p.name === 'Chest' ? -1 : p.bumpy ? 1 : 0, p.blend ? 1 : 0]);
           if (p.blend && solid) { gl.enable(gl.BLEND); gl.depthMask(false); }
           gl.drawElements(gl.TRIANGLES, p.count, gl.UNSIGNED_SHORT, p.from);
@@ -4329,7 +4346,7 @@ const gl3 = (() => {
     const painted = {};
     const paint = () => {                          // repaint only when the face changes
       useArt(); paintSkin();
-      const key = [cfg.eyes, cfg.brows, cfg.lips, cfg.beard, cfg.tone, cfg.tattoos, cfg.shirt, cfg.pants, fontReady, logoOn()].join();
+      const key = [cfg.eyes, cfg.brows, cfg.lips, cfg.beard, skinTone(), cfg.tattoos, cfg.shirt, cfg.pants, fontReady, logoOn()].join();
       if (key === painted[who]) return;
       painted[who] = key;
       a.clearRect(0, 0, 1024, 1024); paintFace(a); paintBall(a); paintInk(a); if (logoOn()) a.drawImage(legendLogo(), ...LOGO_ART, LOGO_ART[2]);
@@ -4849,7 +4866,7 @@ function drawBody() {
     line('#ffd24a', 4, [f * 4, -8], [f * 6, -14], [f * 4, -19], [f * 8, -21]);         // cobra
     circle(f * 4, -8, 2.2, '#2a8fd6');
   } else {
-    ctx.fillStyle = '#17100c'; const big = COVERS.includes(cfg.hat) ? 0 : cfg.hair === 'Big Afro' ? 9 : cfg.hair === 'Curly Afro' ? 6 : 0; ctx.beginPath(); ctx.ellipse(0, -4, 14.5 + big, 14 + big, 0, Math.PI, Math.PI * 2); ctx.fill();   // short hair
+    ctx.fillStyle = '#17100c'; const big = COVERS.includes(cfg.hat) ? 0 : cfg.hair === 'Big Afro' ? 9 : cfg.hair === 'Curly Afro' ? 6 : 0; if (cfg.hair !== 'No Hair') { ctx.beginPath(); ctx.ellipse(0, -4, 14.5 + big, 14 + big, 0, Math.PI, Math.PI * 2); ctx.fill(); }   // short hair
     if (/Long|Dreads/.test(cfg.hair)) for (const e of [-1, 1]) line('#17100c', 5, [e * 13, -5], [e * 15, cfg.hair.startsWith('Long') ? 24 : 9]);
     if (COVERS.includes(cfg.hat)) { ctx.fillStyle = HAT_COLORS[cfg.hat]; ctx.beginPath(); ctx.ellipse(0, -5, 15.5, 14.5, 0, Math.PI, Math.PI * 2); ctx.fill(); }
     if (cfg.hat !== 'None') line(HAT_COLORS[cfg.hat], 6, [-13, -6], [13, -6]);
