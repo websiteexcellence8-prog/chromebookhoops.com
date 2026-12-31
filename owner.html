@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- Only the code in this file may run, and the page can't load from or send to anywhere else -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; connect-src 'self'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Chromebook Hoops</title>
@@ -2185,7 +2185,7 @@ function stepFoe(dt) {
   if (match.pause > 0 && (match.pause -= dt) <= 0) checkBall(match.next);
   if (match.clear === 1 && ball.heldBy === 1 && isThree()) match.clear = 0;
   asFoe(() => { if (match.clear === 2 && ball.held && isThree()) match.clear = 0; think(dt); step(dt); });
-  const a = player, b = foe.player, dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || 1, room = 36;      // bodies don't pass through each other
+  const a = player, b = foe.player, dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || 1, room = heroOn() ? 18 + HERO_RADIUS * tall() : 36;      // bodies don't pass through each other
   if (d < room && !a.dunk && !b.dunk && Math.abs(a.y - b.y) < 60) {
     const push = room - d, mine = clamp(0.5 + (foe.build.strength - build.strength) * 0.006, 0.2, 0.8), nx = dx / d, nz = dz / d;
     a.x -= nx * push * mine; a.z -= nz * push * mine; b.x += nx * push * (1 - mine); b.z += nz * push * (1 - mine);
@@ -3427,6 +3427,7 @@ function placeBody(skin, bones, flex) {
 const HEAD_SIZE = 0.86;
 function buildBody() {
   mesh.n = 0; mesh.i = 0;
+  if (heroOn()) return buildHero();             // the old body below stays for the AI, Flat graphics, and as a spare
   const type = bodyType(), pose = pose3(), wide = girth(), thick = limb(), long = armLength(), jersey = cfg.shirt !== 'None';
   const plain = inked() ? INK3 : mat(skinTone(), 0.3, 0.3), art = artInk(), bare = plain, paper = mat('#ffffff', 0.3, 0.3), shirt = SHIRTS[cfg.shirt], cl = Math.cos(pose.lean), sl = Math.sin(pose.lean);
   const cr = Math.cos(pose.roll || 0), sr = Math.sin(pose.roll || 0), cw = Math.cos(pose.twist || 0), sw = Math.sin(pose.twist || 0);
@@ -3672,6 +3673,172 @@ function paintInk(a) {
 }
 
 // ---- WebGL
+// ---------- The player's own body: player_body.glb, wearing the braids from braids_LOD1.glb ----------
+// Both files are used exactly as they are. Set NEW_PLAYER to false to bring the old body back.
+const NEW_PLAYER = true, HERO_K = 80, HAIR_AT = [0, 0.102, 0.006];      // game units in a meter; where the hair sits on the Head bone (meters)
+const hero = { ready: false, bones: new Float32Array(19 * 12), tip: [0, 0, 0], short: {} };
+const heroOn = () => NEW_PLAYER && hero.ready && who === 1 && is3();
+const HERO_RADIUS = 0.256 * HERO_K;              // half his width, shoulders and arms included
+const fromFile = p => [p[2] * HERO_K, p[1] * HERO_K, -p[0] * HERO_K];      // the file faces +Z, the game's bodies face +X
+const HERO_BONES = {                             // each joint where he stands in the file, in meters (right side; the left is its mirror)
+  Hips: [0, 1.02, 0], Spine: [0, 1.13, 0], Chest: [0, 1.3, 0], Neck: [0, 1.6, -0.015], Head: [0, 1.71, -0.006], Shoulder: [-0.05, 1.54, -0.01], Arm: [-0.205, 1.525, -0.008], ForeArm: [-0.27, 1.235, -0.018], Hand: [-0.315, 0.96, 0.028],
+  UpLeg: [-0.09, 1, 0], Leg: [-0.165, 0.56, 0.012], Foot: [-0.195, 0.1, -0.022] };
+const heroRest = (name, side = 1) => { const p = fromFile(HERO_BONES[name]); return [p[0], p[1], p[2] * side]; };
+const axes = (a, b) => { const x = V.unit(a), y = V.unit(V.sub(b, V.mul(x, V.dot(b, x)))), z = V.cross(x, y); return [x[0], y[0], z[0], x[1], y[1], z[1], x[2], y[2], z[2]]; };
+const flipped = m => [m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]];
+const refit = (a0, b0, a, b) => times(axes(a, b), flipped(axes(a0, b0)));      // the turn that takes one pair of directions onto another
+const swingTo = (a, b) => { const x = V.cross(a, b), s = Math.hypot(...x); return s < 1e-6 ? [1, 0, 0, 0, 1, 0, 0, 0, 1] : about(V.mul(x, 1 / s), Math.atan2(s, V.dot(a, b))); };
+const twistOf = (from, to, u) => { const side = V.unit(V.cross(u, Math.abs(u[0]) < 0.7 ? [1, 0, 0] : [0, 0, 1])), p = turned(from, turned(flipped(to), side)), flat = V.sub(p, V.mul(u, V.dot(p, u))); return -Math.atan2(V.dot(V.cross(side, flat), u), V.dot(side, flat)); };
+function heroPose(pose) {                        // the game's pose, put on his bones. He stands arms down in the file, so every turn starts from there
+  const set = (i, m, rest, at) => hero.bones.set([m[0], m[1], m[2], 0, m[3], m[4], m[5], 0, m[6], m[7], m[8], 0].map((v, k) => k % 4 === 3 ? pin(m, rest, at)[9 + (k >> 2)] : v), i * 12);
+  const R = heroRest, step = (from, to, side) => V.sub(R(to, side), R(from, side));
+  const turnOf = (q, w) => { const c = Math.cos(pose.lean * q), n = Math.sin(pose.lean * q), a = Math.cos((pose.twist || 0) * w), b = Math.sin((pose.twist || 0) * w), e = Math.cos((pose.roll || 0) * q), g = Math.sin((pose.roll || 0) * q); return [a * c, n, -b * c, -a * n * e - b * g, c * e, b * n * e - a * g, b * e - a * n * g, c * g, a * e + b * n * g]; };
+  const hipTurn = turnOf(0.45, 0.4), midTurn = turnOf(0.75, 0.7), chestTurn = turnOf(1, 1), legs = {};
+  let hip = V.add(pose.hip, [0, 81.6 - BODY.hip, 0]);
+  for (const side of [1, -1]) {                  // feet first: the hips come down until both shoes can reach the floor
+    const foot = pose.feet[side], cp = Math.cos(foot.pitch), sp = Math.sin(foot.pitch), ct = Math.cos(foot.turn || 0), st = Math.sin(foot.turn || 0), q = 11 - 11 * cp + 8 * sp;
+    const l = legs[side] = { ankle: [foot.p[0] + q * ct, foot.p[1] + 11 * sp + 8 * cp, foot.p[2] + q * st], toe: [cp * ct, -sp, cp * st], up: [sp * ct, cp, sp * st], knee: foot.knee || [1, 0.1, side * 0.16], from: turned(hipTurn, step('Hips', 'UpLeg', side)) };
+    l.ankle[2] += side * 5 * clamp((15 - side * l.ankle[2]) / 6.5, 0, 1);      // his own stance is a little wider than the old body's
+    l.a = Math.hypot(...step('UpLeg', 'Leg', side)); l.b = Math.hypot(...step('Leg', 'Foot', side));
+    const top = V.add(hip, l.from), dx = top[0] - l.ankle[0], dz = top[2] - l.ankle[2], most = l.ankle[1] + Math.sqrt(Math.max(400, ((l.a + l.b) * 0.997) ** 2 - dx * dx - dz * dz));
+    if (top[1] > most) hip = [hip[0], hip[1] - (top[1] - most), hip[2]];
+  }
+  const spine = V.add(hip, turned(hipTurn, step('Hips', 'Spine'))), chest = V.add(spine, turned(midTurn, step('Spine', 'Chest'))), neck = V.add(chest, turned(chestTurn, step('Chest', 'Neck')));
+  const tilt = pose.nod ?? pose.lean, headTurn = [Math.cos(tilt), Math.sin(tilt), 0, -Math.sin(tilt), Math.cos(tilt), 0, 0, 0, 1], up = m => [m[1], m[4], m[7]], ahead = m => [m[0], m[3], m[6]];
+  const neckTurn = refit([1, 0, 0], [0, 1, 0], V.add(ahead(chestTurn), ahead(headTurn)), V.add(up(chestTurn), up(headTurn))), head = V.add(neck, turned(neckTurn, step('Neck', 'Head')));
+  set(0, hipTurn, R('Hips'), hip); set(1, midTurn, R('Spine'), spine); set(2, chestTurn, R('Chest'), chest); set(3, neckTurn, R('Neck'), neck); set(4, headTurn, R('Head'), head);
+
+  for (const side of [1, -1]) {
+    // ---- arm: collar bone, upper arm, forearm, hand
+    const at = side > 0 ? 12 : 5, collar = V.add(chest, turned(chestTurn, step('Chest', 'Shoulder', side))), out = turned(chestTurn, step('Shoulder', 'Arm', side)), up0 = step('Arm', 'ForeArm', side), fore0 = step('ForeArm', 'Hand', side), a = Math.hypot(...up0), b = Math.hypot(...fore0);
+    let hand = pose.hands[side], hint = pose.elbows[side], joint = V.add(collar, out);
+    if (pose.windArm !== undefined) {
+      const c = Math.cos(pose.windArm), d = -Math.sin(pose.windArm), k = (a + b) / 56;
+      if (side === 1) { hand = V.add(joint, [c * 55 * k, d * 55 * k, 6]); hint = [d, -c, 0.2]; } else hand = V.add(joint, [pose.reachArm[0] * k, pose.reachArm[1] * k, 5]);
+    }
+    const way = V.sub(hand, joint), far = Math.hypot(...way), lift = clamp((far - (a + b) * 0.94) / 12, 0, 1) + clamp((hand[1] - 130) / 45, 0, 1) * 0.5;      // the shoulder reaches too
+    const collarTurn = times(swingTo(V.unit(out), V.unit(V.add(V.unit(out), V.mul(V.unit(way), lift * 0.62)))), chestTurn); joint = V.add(collar, turned(collarTurn, step('Shoulder', 'Arm', side)));
+    const [elbow, wrist] = bend3(joint, hand, a, b, hint), u = V.unit(V.sub(elbow, joint)), w = V.unit(V.sub(wrist, elbow)), hinge = V.unit(V.cross(V.unit(V.sub(wrist, joint)), hint));
+    const swung = times(swingTo(turned(collarTurn, V.unit(up0)), u), collarTurn), bent = refit(up0, V.cross(up0, [-1, 0, 0]), u, hinge), upper = times(about(u, 0.9 * Math.sin(twistOf(swung, bent, u))), swung);
+    let fore = times(swingTo(turned(upper, V.unit(fore0)), w), upper), palm = fore;
+    const dir0 = [0.012, -0.185, side * 0.012], ballAt = hero.ball, near = ballAt && V.sub(ballAt, V.add(wrist, V.mul(w, 7)));
+    let dir = null, face = null;
+    if (side === 1 && pose.point) { dir = [0.05, 1, 0]; face = [1, 0, 0]; }
+    else if (side === 1 && pose.snap) { dir = V.unit([0.9, -0.55, 0]); face = [-0.55, -0.9, 0]; }
+    else if (pose.palm === side) { dir = pose.fingers || V.unit([0.85, -0.45, 0]); face = near && Math.hypot(...near) < 34 ? near : [0, -1, 0]; }
+    else if (near && Math.hypot(...near) < 32) { dir = w; face = near; }      // holding it: the palm turns to the ball
+    if (dir) {
+      const want = refit(dir0, [0, 0, -side], dir, face), along = twistOf(fore, want, w); fore = times(about(w, 0.7 * Math.sin(along)), fore); palm = want;
+    }
+    set(at, collarTurn, R('Shoulder', side), collar); set(at + 1, upper, R('Arm', side), joint); set(at + 2, fore, R('ForeArm', side), elbow); set(at + 3, palm, R('Hand', side), wrist);
+    hero.short[side] = V.sub(wrist, hand); if (side === 1) hero.tip = V.add(wrist, turned(palm, [0, -15.4, 0]));
+    // ---- leg: thigh, shin, foot
+    const l = legs[side], leg = side > 0 ? 16 : 9, root = V.add(hip, l.from), thigh0 = step('UpLeg', 'Leg', side), shin0 = step('Leg', 'Foot', side), front = [0.985, 0, side * 0.17];
+    const [knee, ankle] = bend3(root, l.ankle, l.a, l.b, l.knee), t = V.unit(V.sub(knee, root)), s = V.unit(V.sub(ankle, knee)), fold = V.unit(V.cross(V.unit(V.sub(ankle, root)), l.knee));
+    set(leg, refit(thigh0, V.cross(thigh0, front), t, fold), R('UpLeg', side), root); set(leg + 1, refit(shin0, V.cross(shin0, front), s, fold), R('Leg', side), knee); set(leg + 2, refit(front, [0, 1, 0], l.toe, l.up), R('Foot', side), ankle);
+  }
+}
+function buildHero() {                           // instead of buildBody, for your player only
+  const pose = pose3(), s = Math.sin(player.yaw), c = Math.cos(player.yaw), size = tall(), bx = (ball.x - player.x) / size, bz = (ball.z - player.z) / size;
+  hero.ball = ball.held && !pose.prop ? [bx * s + bz * c, (player.y - ball.y) / size, bz * s - bx * c] : null;
+  if (pose.prop && pose.prop.ball !== 'finger') hero.ball = pose.prop.ball;
+  heroPose(pose);
+  if (pose.prop) buildProp(pose.prop, V.add(hero.tip, [0, BALL_R / size, 0]));
+}
+function readGlb(bytes) {                        // the parts of a .glb file this game needs
+  const view = new DataView(bytes), long = view.getUint32(12, true), j = JSON.parse(new TextDecoder().decode(new Uint8Array(bytes, 20, long))), bin = 28 + long;
+  const list = i => { const a = j.accessors[i], v = j.bufferViews[a.bufferView], many = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[a.type], Kind = { 5126: Float32Array, 5125: Uint32Array, 5123: Uint16Array, 5121: Uint8Array }[a.componentType]; const from = bin + (v.byteOffset || 0) + (a.byteOffset || 0); return new Kind(bytes.slice(from, from + a.count * many * Kind.BYTES_PER_ELEMENT)); };
+  const picture = i => { const im = j.images[j.textures[i].source], v = j.bufferViews[im.bufferView]; return createImageBitmap(new Blob([new Uint8Array(bytes, bin + (v.byteOffset || 0), v.byteLength)], { type: im.mimeType }), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); };
+  const wrap = i => j.samplers[j.textures[i].sampler].wrapS;      // repeats, or stops at its edge
+  return { j, list, picture, wrap };
+}
+async function loadHero(gl, picture, done) {     // both files into one buffer on the graphics chip
+  const files = await Promise.all(['player_body.glb', 'braids_LOD1.glb'].map(async name => { const r = await fetch(name); if (!r.ok) throw new Error(name + ' ' + r.status); return readGlb(await r.arrayBuffer()); }));
+  const parts = [], every = files.flatMap((file, hair) => file.j.meshes.map(m => ({ file, hair, name: m.name, p: m.primitives[0], pos: file.list(m.primitives[0].attributes.POSITION) })));
+  const points = every.reduce((s, m) => s + m.pos.length / 3, 0), data = new Float32Array(points * 16), index = new Uint16Array(every.reduce((s, m) => s + m.file.j.accessors[m.p.indices].count, 0)); let n = 0, q = 0;
+  for (const { file, hair, name, p, pos } of every) {
+    const at = p.attributes, nor = file.list(at.NORMAL), uv = at.TEXCOORD_0 !== undefined && file.list(at.TEXCOORD_0), joint = !hair && file.list(at.JOINTS_0), weight = !hair && file.list(at.WEIGHTS_0), tris = file.list(p.indices);
+    for (let i = 0; i < pos.length / 3; i++) {
+      const o = (n + i) * 16, move = hair ? HERO_BONES.Head.map((v, k) => v + HAIR_AT[k]) : [0, 0, 0];      // the hair hangs on the Head bone
+      data.set(fromFile([pos[i * 3] + move[0], pos[i * 3 + 1] + move[1], pos[i * 3 + 2] + move[2]]), o); data[o + 3] = nor[i * 3 + 2]; data[o + 4] = nor[i * 3 + 1]; data[o + 5] = -nor[i * 3];
+      if (hair) { data[o + 6] = 4; data[o + 10] = 1; }
+      else if (name === 'Shoes') { data[o + 6] = pos[i * 3] > 0 ? 11 : 18; data[o + 10] = 1; }      // heel and toe both follow the foot, or a bent knee would pull the shoe apart
+      else for (let k = 0; k < 4; k++) { data[o + 6 + k] = joint[i * 4 + k]; data[o + 10 + k] = weight[i * 4 + k]; }
+      if (uv) { data[o + 14] = uv[i * 2]; data[o + 15] = uv[i * 2 + 1]; }
+    }
+    for (let i = 0; i < tris.length; i++) index[q + i] = tris[i] + n;
+    const m = file.j.materials[p.material], look = m.pbrMetallicRoughness;
+    parts.push({ name: m.name, from: q * 2, count: tris.length, color: look.baseColorFactor || [1, 1, 1, 1], rough: look.roughnessFactor ?? 1, kind: m.name === 'Body_Skin' ? 1 : hair ? 2 : 0, blend: m.alphaMode === 'BLEND',
+      wrap: look.baseColorTexture ? file.wrap(look.baseColorTexture.index) : gl.REPEAT, art: look.baseColorTexture && await file.picture(look.baseColorTexture.index), bumps: m.normalTexture && await file.picture(m.normalTexture.index) });
+    n += pos.length / 3; q += tris.length;
+  }
+  parts.sort((a, b) => a.blend - b.blend);       // see-through edges go on last
+  const buffers = [gl.createBuffer(), gl.createBuffer()]; gl.bindBuffer(gl.ARRAY_BUFFER, buffers[0]); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffers[1]); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, index, gl.STATIC_DRAW);
+  gl.activeTexture(gl.TEXTURE3); const sharp = gl.getExtension('EXT_texture_filter_anisotropic');
+  for (const part of parts) for (const [k, plain] of [['art', [255, 255, 255, 255]], ['bumps', [128, 128, 255, 255]]]) {
+    const src = part[k]; part[k] = picture();
+    for (const way of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, way, part.wrap); if (sharp) gl.texParameterf(gl.TEXTURE_2D, sharp.TEXTURE_MAX_ANISOTROPY_EXT, 4);
+    if (src) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(plain)); gl.generateMipmap(gl.TEXTURE_2D); src?.close?.();
+  }
+  gl.activeTexture(gl.TEXTURE0); done(parts, buffers);
+}
+const HERO_VERTEX = `
+      attribute vec3 pos, normal; attribute vec4 joint, weight; attribute vec2 uv;
+      uniform vec2 turn, tilt; uniform vec4 frame, place, lens; uniform mediump vec3 drop; uniform vec4 bones[57];
+      varying vec3 n, w, e; varying vec2 t;
+      vec3 spin(vec3 v) { return vec3(v.x * turn.x - v.z * turn.y, v.y, v.x * turn.y + v.z * turn.x); }
+      vec3 lean(vec3 a) { return vec3(a.x, a.y * tilt.y - a.z * tilt.x, a.y * tilt.x + a.z * tilt.y); }
+      void main() {
+        vec4 r0 = vec4(0.0), r1 = vec4(0.0), r2 = vec4(0.0);
+        for (int i = 0; i < 4; i++) { float k = i == 0 ? weight.x : i == 1 ? weight.y : i == 2 ? weight.z : weight.w; int b = int((i == 0 ? joint.x : i == 1 ? joint.y : i == 2 ? joint.z : joint.w) + 0.5) * 3; r0 += bones[b] * k; r1 += bones[b + 1] * k; r2 += bones[b + 2] * k; }
+        vec4 p4 = vec4(pos, 1.0); vec3 at = vec3(dot(r0, p4), dot(r1, p4), dot(r2, p4)), out3 = vec3(dot(r0.xyz, normal), dot(r1.xyz, normal), dot(r2.xyz, normal));
+        n = lean(spin(out3)); t = uv; w = at;
+        if (lens.x > 0.0) {
+          vec3 a = spin(at) * lens.w; a.y += place.w;
+          if (drop.z > 1.5) a.y = -a.y; else if (drop.z > 0.5) { a.xz += a.y * drop.xy; a.y = 0.7; }
+          vec3 q = lean(a + place.xyz); e = q;
+          gl_Position = vec4(q.x * lens.x - q.z * lens.z, q.y * lens.y, -q.z * 1.0161 - 80.65, -q.z);
+          return;
+        }
+        vec3 p = lean(spin(at)); e = p;
+        gl_Position = vec4(p.x / frame.x, (p.y - frame.y) / frame.z, -p.z / 300.0, 1.0);
+      }`;
+const HERO_FRAGMENT = `
+      varying vec3 n, w, e; varying vec2 t; uniform sampler2D art, bumps; uniform mediump vec3 drop; uniform vec4 color, how;      // how: roughness, kind (1 skin, 2 hair), has bumps, see-through
+      float ggx(float nh, float r) { float a = r * r, d = nh * nh * (a * a - 1.0) + 1.0; return a * a / (3.14159 * d * d); }
+      void main() {
+        vec4 ink = texture2D(art, t);
+        if (drop.z > 0.5 && how.w > 0.5 && ink.a < 0.5) discard;
+        if (drop.z > 0.5 && drop.z < 1.5) { gl_FragColor = vec4(0.0, 0.0, 0.0, 0.13 + (drop.z - 1.0) * 1.16); return; }
+        vec3 base = pow(ink.rgb, vec3(2.2)) * color.rgb, N = normalize(n);
+        #ifdef SLOPE
+        vec3 faceN = cross(dFdx(e), dFdy(e)); if (dot(N, faceN) < 0.0) N = -N;      // both sides of the cloth
+        #else
+        if (N.z < -0.25) N = -N;
+        #endif
+        vec3 flatN = N;
+        #ifdef SLOPE
+        if (how.z > 0.5 && drop.z < 0.5) {
+          vec3 px = dFdx(e), py = dFdy(e); vec2 a = dFdx(t), b = dFdy(t); float s = sign(a.x * b.y - a.y * b.x);
+          vec3 T = (px * b.y - py * a.y) * s, B = (py * a.x - px * b.x) * s; T -= N * dot(N, T); B -= N * dot(N, B);
+          float m = max(dot(T, T), dot(B, B)); vec3 d = texture2D(bumps, t).xyz * 2.0 - 1.0;
+          if (m > 0.0) { m = inversesqrt(m); N = normalize(T * m * d.x - B * m * d.y + N * max(d.z, 0.2)); }
+        }
+        #endif
+        // the same lamps as everyone else on the court
+        float skin = how.y == 1.0 ? 1.0 : 0.0, hair = how.y == 2.0 ? 1.0 : 0.0, rough = how.x;
+        vec3 Lk = normalize(vec3(-0.52, 0.66, 0.55)), Lf = normalize(vec3(0.85, 0.22, 0.42)), Lr = normalize(vec3(0.55, 0.55, -0.62)), Lb = normalize(vec3(-0.75, 0.35, -0.5)), E = vec3(0, 0, 1);
+        float k = dot(N, Lk), f = max(dot(N, Lf), 0.0), nv = max(N.z, 0.03);
+        vec3 wrap = vec3(0.30, 0.13, 0.08), kd = mix(vec3(max(k, 0.0)), max((vec3(k) + wrap) / (1.0 + wrap), 0.0), skin);
+        vec3 lit = kd * vec3(1.95, 1.88, 1.80) + f * vec3(0.34, 0.38, 0.46) + mix(vec3(0.085, 0.075, 0.075), vec3(0.30, 0.32, 0.37), N.y * 0.5 + 0.5); lit += how.y == 0.0 ? vec3(0.20, 0.18, 0.16) * (0.5 - N.y * 0.5) : vec3(0.0); lit *= mix(0.62, 1.0, smoothstep(0.0, 0.6, N.z));      // light coming back up off the floor
+        float fres = 0.04 + 0.96 * pow(1.0 - nv, 5.0) * 0.4;
+        vec3 col = base * lit + (max(k, 0.0) * ggx(max(dot(N, normalize(Lk + E)), 0.0), rough) * vec3(2.3, 2.2, 2.05) + f * ggx(max(dot(N, normalize(Lf + E)), 0.0), rough) * vec3(0.5, 0.56, 0.7)) * fres * mix(0.75, 0.45, hair);
+        col += pow(1.0 - nv, 3.2) * (max(dot(flatN, Lr), 0.0) * vec3(0.75, 0.85, 1.05) + max(dot(flatN, Lb), 0.0) * vec3(0.5, 0.52, 0.6)) * mix(0.35, 0.16, hair) * (0.25 + base * 2.0);
+        col *= 0.8; col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14); col = pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2));
+        if (drop.z > 1.5) { float k2 = 0.30 * clamp(1.0 - w.y / 260.0, 0.0, 1.0); gl_FragColor = vec4(col * k2, k2); return; }
+        float a = how.w > 0.5 ? ink.a * color.a : 1.0; gl_FragColor = vec4(col * a, a);
+      }`;
+
 const gl3 = (() => {
   try {
     const view = document.createElement('canvas'), gl = view.getContext('webgl', { alpha: true, antialias: true, premultipliedAlpha: true, stencil: true });
@@ -3800,7 +3967,7 @@ const gl3 = (() => {
     };
     const forPeople = painter(true), forCourt = painter(false); let now = forCourt;
     for (const kind of ['uniform2f', 'uniform3f', 'uniform4f']) { const send = gl[kind].bind(gl); gl[kind] = (name, ...v) => { said[name] = [send, v]; send(now.at[name], ...v); }; }      // both painters hear every setting
-    const human = on => { const next = on ? forPeople : forCourt; if (next === now) return; now = next; gl.useProgram(now.prog); for (const k in said) said[k][0](now.at[k], ...said[k][1]); };
+    const human = on => { const next = on === 'hero' ? forHero : on ? forPeople : forCourt; if (next === now) return; now = next; gl.useProgram(now.prog); for (const k in said) said[k][0](now.at[k], ...said[k][1]); };
     const pieces = layout.map(([, size], i) => [i, size]);
     for (const [l] of pieces) gl.enableVertexAttribArray(l);
     const live = [gl.createBuffer(), gl.createBuffer()], people = [gl.createBuffer(), gl.createBuffer()], people2 = [gl.createBuffer(), gl.createBuffer()], fixed = [gl.createBuffer(), gl.createBuffer()];      // moving shapes, court
@@ -3827,6 +3994,31 @@ const gl3 = (() => {
       const sharp = gl.getExtension('EXT_texture_filter_anisotropic');      // keeps far court lines crisp
       if (sharp) gl.texParameterf(gl.TEXTURE_2D, sharp.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(sharp.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
     };
+    // your player: one skinned model, posed on the graphics chip
+    let forHero = null;
+    if (NEW_PLAYER) loadHero(gl, picture, (parts, buffers) => {
+      const slope = gl.getExtension('OES_standard_derivatives') ? '#extension GL_OES_standard_derivatives : enable\n#define SLOPE\n' : '', fine = gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT).precision ? 'highp' : 'mediump';
+      const prog = gl.createProgram(), sizes = [['pos', 3], ['normal', 3], ['joint', 4], ['weight', 4], ['uv', 2]];
+      gl.attachShader(prog, make(gl.VERTEX_SHADER, HERO_VERTEX)); gl.attachShader(prog, make(gl.FRAGMENT_SHADER, slope + `precision ${fine} float;` + HERO_FRAGMENT)); sizes.forEach(([name], i) => gl.bindAttribLocation(prog, i, name)); gl.linkProgram(prog);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+      const spot = name => gl.getUniformLocation(prog, name), bones = spot('bones'), color = spot('color'), how = spot('how');
+      gl.useProgram(prog); gl.uniform1i(spot('art'), 3); gl.uniform1i(spot('bumps'), 4); gl.useProgram(now.prog);
+      forHero = { prog, at: Object.fromEntries(names.map(k => [k, spot(k)])) };
+      hero.draw = () => {
+        human('hero'); gl.bindBuffer(gl.ARRAY_BUFFER, buffers[0]); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffers[1]);
+        let off = 0; sizes.forEach(([, size], i) => { gl.vertexAttribPointer(i, size, gl.FLOAT, false, 64, off); off += size * 4; });
+        gl.uniform4fv(bones, hero.bones); const solid = !gl.isEnabled(gl.BLEND);
+        for (const p of parts) {
+          gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, p.art); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, p.bumps);
+          gl.uniform4fv(color, p.color); gl.uniform4fv(how, [p.rough, p.kind, p.kind === 1 ? 0 : 1, p.blend ? 1 : 0]);
+          if (p.blend && solid) { gl.enable(gl.BLEND); gl.depthMask(false); }
+          gl.drawElements(gl.TRIANGLES, p.count, gl.UNSIGNED_SHORT, p.from);
+          if (p.blend && solid) { gl.disable(gl.BLEND); gl.depthMask(true); }
+        }
+        gl.activeTexture(gl.TEXTURE0); human(false);
+      };
+      hero.ready = true;
+    }).catch(err => { hero.failed = true; console.warn('player_body.glb did not load, using the old body:', err); });
     const useArt = () => { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, faces[who]); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, logos[who]); };
     // the scan: one picture of the skin for each player, and one of its dents that both share
     gl.activeTexture(gl.TEXTURE1); const faces = { 1: picture(), 2: picture() }; gl.activeTexture(gl.TEXTURE2); const dents = picture(); gl.activeTexture(gl.TEXTURE0);
@@ -4210,7 +4402,7 @@ function drawWorld(people) {
     gl.enable(gl.BLEND); gl.enable(gl.STENCIL_TEST); gl.depthMask(false);
     gl.stencilFunc(gl.EQUAL, 0, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR);      // the stencil stops each layer doubling up
     for (const [x, z] of fancy ? [[0.18, 0.36], [0.26, 0.38], [0.2, 0.45], [0.27, 0.46]] : [[0.22, 0.4]]) {
-      gl.clear(gl.STENCIL_BUFFER_BIT); gl.uniform3f(u.drop, x * cp + z * sp, z * cp - x * sp, fancy ? 1 : 1.25); all(count);
+      gl.clear(gl.STENCIL_BUFFER_BIT); gl.uniform3f(u.drop, x * cp + z * sp, z * cp - x * sp, fancy ? 1 : 1.25); typeof count === 'function' ? count() : all(count);
     }
     gl.uniform3f(u.drop, 0, 0, 0);
     gl.disable(gl.BLEND); gl.disable(gl.STENCIL_TEST); gl.depthMask(true);
@@ -4229,7 +4421,7 @@ function drawWorld(people) {
     if (shiny && !making()) { mesh.n = mesh.i = 0; detail = 1; buildBall(); gl3.load(); putBall(); mirror(all); }
     detail = making() && cam.far < 300 ? 1 : 0.7;
     buildBody(); gl3.useArt(); gl3.load(true); bodyCount = mesh.i;
-    if (shiny) { putPlayer(); mirror(() => all(bodyCount)); }
+    if (shiny) { putPlayer(); mirror(() => all(bodyCount)); if (heroOn()) mirror(hero.draw); }
     if (foe.on && state !== 'menu') { asFoe(() => { detail = 0.6; gl3.paint(); buildBody(); gl3.useArt(); gl3.load(true); foeCount = mesh.i; if (shiny) { putPlayer(); mirror(() => all(foeCount)); } }); gl3.useArt(); }
   }
   if (shiny) { gl.clear(gl.DEPTH_BUFFER_BIT); gl.colorMask(false, false, false, false); gl3.useCourt(true); still(); show('floor'); gl.colorMask(true, true, true, true); }
@@ -4238,7 +4430,7 @@ function drawWorld(people) {
     mesh.n = mesh.i = 0; detail = 1; buildFloor(); gl3.load(); still(); gl.enable(gl.BLEND); gl.depthMask(false); all(); gl.depthMask(true); gl.disable(gl.BLEND);
   }
   if (people) {
-    gl3.usePeople(); putPlayer(); shadow(bodyCount); all(bodyCount);
+    gl3.usePeople(); putPlayer(); shadow(bodyCount); all(bodyCount); if (heroOn()) { shadow(hero.draw); hero.draw(); }
     if (foeCount) { asFoe(() => { gl3.usePeople(); gl3.useArt(); putPlayer(); shadow(foeCount); all(foeCount); }); gl3.useArt(); }
     if (making()) { mesh.n = mesh.i = 0; detail = 1; buildStations(); gl3.load(); still(); all(); }
     else { mesh.n = mesh.i = 0; detail = 1; buildBall(); gl3.load(); putBall(); shadow(); all(); }
@@ -4283,7 +4475,7 @@ function drawBody3() {
   gl.uniform4f(u.frame, FRAME.half, (FRAME.high + FRAME.low) / 2, (FRAME.high - FRAME.low) / 2, 0);
   gl.uniform4f(u.lens, 0, 0, 0, 0); gl.uniform3f(u.drop, 0, 0, 0);
   gl3.load(); gl3.human(true);
-  gl.drawElements(gl.TRIANGLES, mesh.i, gl.UNSIGNED_SHORT, 0);
+  gl.drawElements(gl.TRIANGLES, mesh.i, gl.UNSIGNED_SHORT, 0); if (heroOn()) hero.draw();
   const lift = (FLOOR - y);
   if (state === 'menu') drawMenuFloor(x, size);
   ctx.fillStyle = `rgba(0,0,0,${0.36 - Math.min(0.2, lift * 0.0014)})`;
