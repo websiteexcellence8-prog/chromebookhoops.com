@@ -3297,12 +3297,13 @@ function sculpt(cell, only = 99) {               // only: how many new pieces to
     if (kind === 1) return inkUV(INK_ARM)(clamp((p.ad + 5) / 63, 0, 1), Math.acos(clamp(p.f / (Math.hypot(p.f, p.ax) || 1), -1, 1)) / 6.2832);
     if (kind === 2) return inkUV(INK_BODY)(clamp((p.h + 5) / 53.5, 0, 1), Math.acos(clamp(p.r / (15.5 * wide * F.shape(p.h)), -1, 1)) / 6.2832);
   };
-  add(['skin', cfg.tone, cfg.tattoos, worn, sleeve, legFrom].join(), B.bare, [-19 * deep * F.type.chest, bottom, 0], [19 * deep * F.type.chest, 61, reach[0]], [...(art ? [inkArm, H(48)] : inked() || worn ? [] : [chestDot]), A(56.6), L(70.5), L(legFrom)], p => {
+  const before = parts.length; add((fitted ? ['skin', worn, !!sleeve] : ['skin', cfg.tone, cfg.tattoos, worn, sleeve, legFrom]).join(), B.bare, [-19 * deep * F.type.chest, bottom, 0], [19 * deep * F.type.chest, 61, reach[0]], [...(fitted ? [] : art ? [inkArm, H(48)] : inked() || worn ? [] : [chestDot]), A(56.6), L(70.5), L(legFrom)], p => {
     if (p.am > 0.5 && p.ad > 56.6) return null;
     if (p.lm > 0.5 && (p.ld > 70.5 || p.ld < legFrom)) return null;
     if (p.h < 6.4 && p.am < 0.5 && p.lm <= 0.5) return null;
-    if (fitted && (sleeve || p.am > 0.35 || p.h < 0 || p.h > (worn ? 42 : 45.5))) return null;      // he has his own arms, legs and neck
+    if (fitted && (sleeve || p.am > (worn ? 0.35 : 0.5) || p.h < 0 || p.h > (worn ? 42 : 47))) return null;      // he has his own arms, legs and neck
     if (worn) { if (sleeve ? (p.am > 0.4 ? p.ad < sleeveEnd - 5 : p.h < 41 && p.h > -20) : p.am < 0.05 && p.h < 27 && p.h > -20) return null; }
+    if (fitted) return plain;
     const dark = halfInk() && p.side > 0;
     if (art && oneArm() && !(onArm(p) && p.side < 0)) return plain;
     if (art && onArm(p)) return dark ? INK3 : { m: paper, kind: 1 };
@@ -3310,6 +3311,7 @@ function sculpt(cell, only = 99) {               // only: how many new pieces to
     if (!art && !worn && !inked() && chestDot(p.f, p.h, p.o) < 0) return dark2;
     return dark && p.lm > 0.5 ? INK3 : plain;
   }, art ? skinUV : null);
+  if (fitted) hero.chest = parts.length > before ? parts.pop() : null;      // drawn with his own skin instead
 
   // tights and leg sleeves
   const [tint, legsOn] = cfg.sleeves.split(' '), socks = !godz && !longs && (legsOn === '(Both)' || legsOn === '(One)');
@@ -3708,7 +3710,7 @@ const bareAnkles = () => cfg.shoes === 'Gold Loafers' || cfg.pants === 'Godz Pan
 const heroHat = () => cfg.hat === 'Godz Pharaoh' || COVERS.includes(cfg.hat);
 const heroShows = name => {                      // which parts of the file are on him right now
   if (/Tank|Trim/.test(name)) return cfg.shirt === 'White City Jersey'; if (name === 'Body_Shorts') return cfg.pants === 'White City Shorts';
-  if (/Shoes|Sole|Lace/.test(name)) return cfg.shoes === 'All Black'; if (name === 'Curls') return cfg.hair === 'Curly Afro' && !heroHat(); if (/^Hair/.test(name)) return cfg.hair === 'Pop Smoke Braids' && !heroHat();
+  if (/Shoes|Sole|Lace/.test(name)) return cfg.shoes === 'All Black'; if (name === 'Chest') return !!hero.chest; if (name === 'Curls') return cfg.hair === 'Curly Afro' && !heroHat(); if (/^Hair/.test(name)) return cfg.hair === 'Pop Smoke Braids' && !heroHat();
   return !(name === 'Body_Sock' && PANTS[cfg.pants].long && cfg.pants !== 'Godz Pants' && cfg.shoes !== 'All Black' && !bareAnkles());
 };
 // Hairlines and beards are shaded into his skin from one small picture wrapped around the head: across = angle, up = height
@@ -3767,10 +3769,28 @@ function growCurls() {                           // built once: [points, corners
   }
   return [Float32Array.from(data), Uint16Array.from(index)];
 }
+function growChest(part) {                       // the bare chest, melted into the shoulders and neck he came with: [points, corners]
+  const { data: d, bone, mix, n } = part, out = new Float32Array(n * 16), near = hero.near, hips = hero.at.Hips, chest = hero.at.Spine2;
+  for (let i = 0; i < n; i++) {
+    const k = i * 13, o = i * 16, p = [d[k] + 1.6, d[k + 1] + 82.4, d[k + 2]], m = [d[k + 3], d[k + 4], d[k + 5]], up = bone[i] ? 1 : mix[i]; let best = 1e9, b = -1;
+    if (p[1] > 98) for (let q = 0; q < near.length; q += 16) { const x = near[q] - p[0], y = near[q + 1] - p[1], z = near[q + 2] - p[2], l = x * x + y * y + z * z; if (l < best && near[q + 3] * m[0] + near[q + 4] * m[1] + near[q + 5] * m[2] > 0.25) { best = l; b = q; } }
+    let w = 0; const joints = new Map([[hips, 1 - up], [chest, up]]);
+    if (b >= 0 && best < 64 && cfg.shirt === 'None') {
+      const h = [near[b + 3], near[b + 4], near[b + 5]], off = (p[0] - near[b]) * h[0] + (p[1] - near[b + 1]) * h[1] + (p[2] - near[b + 2]) * h[2], along = Math.sqrt(Math.max(0, best - off * off));
+      w = (1 - ease((along - 0.8) / 5)) * (1 - ease((Math.abs(off) - 2.5) / 3)); const dip = off + 0.07 + 0.35 * ease((p[1] - 120) / 6);
+      for (let c = 0; c < 3; c++) { p[c] -= h[c] * dip * w; m[c] += (h[c] - m[c]) * w; }
+      for (const [j, v] of joints) joints.set(j, v * (1 - w)); for (let c = 0; c < 4; c++) joints.set(near[b + 6 + c], (joints.get(near[b + 6 + c]) || 0) + near[b + 10 + c] * w);
+    }
+    if (cfg.shirt !== 'None') for (let c = 0; c < 3; c++) p[c] -= m[c] * 0.6;      // under a tank top it just stays behind the cloth
+    const four = [...joints].sort((a, c) => c[1] - a[1]).slice(0, 4), sum = four.reduce((s, a) => s + a[1], 0); while (four.length < 4) four.push([0, 0]);
+    out.set([...p, ...V.unit(m), ...four.map(a => a[0]), ...four.map(a => a[1] / sum), ...hero.plain], o);
+  }
+  return [out, part.index];
+}
 function heroLook() {                            // every choice his skin and face need, as numbers for the graphics chip
   const lin = hex => rgb(hex).map(v => v ** 2.2), t = lin(skinTone()), t0 = lin(TONES.Brown), shirt = SHIRTS[cfg.shirt], iris = { Hazel: '#8a7434', Green: '#5f8f58', Blue: '#6f9ccc' }[cfg.eyes], ends = cfg.shirt === 'None' || !shirt.sleeve ? 0 : shirt.sleeve === 1 ? 52.5 : shirt.sleeve * UPPER;
   return {
-    tint: [...t.map((v, i) => v > t0[i] ? (v / t0[i]) ** 0.6 : v / t0[i]), inked() ? 4 : halfInk() ? 3 : oneArm() ? 2 : artInk() ? 1 : 0],
+    tint: [...t.map((v, i) => v > t0[i] ? (v / t0[i]) ** 0.6 : v / t0[i]), inked() ? 4 : halfInk() ? 3 : oneArm() ? 2 : artInk() ? 1 : 0], plain: [...hero.plain, cfg.shirt === 'None' ? 1 : 0, 0], tone: [...t, cfg.tattoos === 'Spread of Darkness' ? 1 : 0],
     shape: [{ Medium: 0, Wide: 0.24, Narrow: -0.2 }[cfg.nose], { Medium: 0, Full: 1, Thin: -0.8 }[cfg.lips], { Medium: 0, High: 1, Full: 2, Lean: 3 }[cfg.cheeks], { Medium: 0, Strong: 0.08, Slim: -0.08 }[cfg.jaw]],
     more: [({ 'Extra Wide': 1.12, Wide: 1.06, Medium: 1, Slim: 0.95 })[cfg.head], { Medium: 0, Round: 0.2, Narrow: -0.22 }[cfg.eyeshape], ends ? 123.4 - (ends - 4) * 0.765 : cfg.shirt === 'White City Jersey' ? 999 : 998, cfg.pants === 'Godz Pants' ? 34 : PANTS[cfg.pants].long ? 1 : cfg.sleeves.endsWith('(Both)') ? -1 : cfg.sleeves.endsWith('(One)') ? -2 : 0],      // head width, lids, skin above this is under a sleeve, legs under long pants
     iris: iris ? [...lin(iris), 1] : [0, 0, 0, 0] };
@@ -3899,6 +3919,8 @@ async function loadHero(gl, picture, done) {     // the whole file into one buff
     for (const part of parts) if (part.kind === 1) for (let i = part.from / 2; i < part.from / 2 + part.count; i += 3) if (p[index[i] * 3 + 1] > -13) tris.push(index[i], index[i + 1], index[i + 2]);
     HERO_REACH = makeReach({ p, tris }, 7.75); }
   const curls = growCurls(), own = [gl.createBuffer(), gl.createBuffer()]; gl.bindBuffer(gl.ARRAY_BUFFER, own[0]); gl.bufferData(gl.ARRAY_BUFFER, curls[0], gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, own[1]); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, curls[1], gl.STATIC_DRAW);
+  { const near = []; let far = 1e9, from = null; for (const part of parts) if (part.kind === 1) for (const i of new Set(index.subarray(part.from / 2, part.from / 2 + part.count))) { const o = i * 16; if (data[o + 1] < 96 || data[o + 1] > 137) continue; near.push(...data.subarray(o, o + 16)); const l = Math.hypot(data[o] - 11, data[o + 1] - 122, data[o + 2] - 3); if (l < far && data[o + 3] > 0.5) { far = l; from = part; hero.plain = [data[o + 14], data[o + 15]]; } }
+    hero.near = Float32Array.from(near); parts.push({ ...from, like: from, art: null, bumps: null, shine: null, name: 'Chest', from: 0, count: 0, own: [gl.createBuffer(), gl.createBuffer()], bumpy: false }); }
   parts.push({ name: 'Curls', from: 0, count: curls[1].length, own, color: [0.011, 0.010, 0.011, 1], rough: 0.5, kind: 2, blend: false, bumpy: false });
   parts.sort((a, b) => a.blend - b.blend);       // see-through edges go on last
   const buffers = [gl.createBuffer(), gl.createBuffer()]; gl.bindBuffer(gl.ARRAY_BUFFER, buffers[0]); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffers[1]); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, index, gl.STATIC_DRAW);
@@ -3909,6 +3931,7 @@ async function loadHero(gl, picture, done) {     // the whole file into one buff
     part[k] = picture(); for (const way of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, way, got.wrap); if (sharp) gl.texParameterf(gl.TEXTURE_2D, sharp.TEXTURE_MAX_ANISOTROPY_EXT, 4);
     const kind = part.blend && k === 'art' ? gl.RGBA : gl.RGB; gl.texImage2D(gl.TEXTURE_2D, 0, kind, kind, gl.UNSIGNED_BYTE, got.src); gl.generateMipmap(gl.TEXTURE_2D); got.src.close();
   }
+  for (const part of parts) if (part.like) for (const k in blank) part[k] = part.like[k];      // the chest shares his skin pictures
   gl.activeTexture(gl.TEXTURE0); done(parts, buffers);
 }
 const HERO_VERTEX = `
@@ -3945,31 +3968,37 @@ const HERO_VERTEX = `
         gl_Position = vec4(p.x / frame.x, (p.y - frame.y) / frame.z, -p.z / 300.0, 1.0);
       }`;
 const HERO_FRAGMENT = `
-      varying vec3 n, w, e, rest; varying vec2 t; uniform sampler2D art, bumps, shine, mask, print; uniform vec4 tint, more, iris;
+      varying vec3 n, w, e, rest; varying vec2 t; uniform sampler2D art, bumps, shine, mask, print; uniform vec4 tint, more, iris, tone, plain;
       float speck(vec2 p) { p = fract(p * vec2(0.1031, 0.1137)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.31); } uniform mediump vec3 drop; uniform vec4 color, how;      // how: roughness, kind (1 skin, 2 hair, 3 eyes), has bumps, see-through
       float ggx(float nh, float r) { float a = r * r, d = nh * nh * (a * a - 1.0) + 1.0; return a * a / (3.14159 * d * d); }
       void main() {
         vec4 ink = texture2D(art, t); float side = abs(rest.z), onArm = step(rest.y > 113.0 ? 11.0 : 14.4, side) * step(60.0, rest.y) * step(rest.y, 136.0);
         if (how.y == 0.0 && more.z < 900.0 && rest.y > 79.5 && rest.y < 120.0) discard;      // his shorts stop under a shirt that hangs over them
         bool sock = how.y == 4.0; vec3 dye = sock && more.w < -0.5 && more.w > -1.5 || sock && more.w < -1.5 && rest.z > 0.0 ? color.rgb : sock && more.w < -0.5 ? vec3(1.0) : color.rgb;
-        if (how.y == 1.0) {                          // skin that's under clothes isn't there
+        if (how.y == 1.0 && how.z > -0.5) {          // skin that's under clothes isn't there
           if (more.z < 900.0 && rest.y < 134.0 && rest.y > 60.0 && (onArm > 0.5 ? rest.y > more.z : length(vec2(side * 0.9, rest.x - 1.5)) > 8.0 || rest.y < 128.0)) discard;
           if (more.z > 997.0 && more.z < 998.5 && onArm < 0.5 && rest.y > 66.0 && rest.y < 112.0) discard;
+          if (plain.z < 0.5 && more.z > 997.0 && more.z < 998.5 && side < 14.4 && rest.x > 4.0 && rest.y > 108.0 && rest.y < 117.5) discard;      // armpit skin stays behind a tank top
           if (more.w < -0.5 && rest.y < 57.0 && (more.w > -1.5 || rest.z > 0.0)) discard;
           if (more.w > 0.5 && rest.y < 68.0 && rest.y > more.w && onArm < 0.5) discard;
         }
         if (drop.z > 0.5 && how.w > 0.5 && ink.a < 0.5) discard;
         if (drop.z > 0.5 && drop.z < 1.5) { gl_FragColor = vec4(0.0, 0.0, 0.0, 0.13 + (drop.z - 1.0) * 1.16); return; }
+        float melt = how.y == 1.0 && how.z > -0.5 ? plain.z * smoothstep(15.0, 11.5, side) * smoothstep(129.5, 125.0, rest.y) * smoothstep(100.0, 104.0, rest.y) : 0.0; if (melt > 0.0) ink.rgb = mix(ink.rgb, texture2D(art, plain.xy).rgb, melt);      // fades into the bare chest
         vec3 base = pow(ink.rgb, vec3(2.2)) * dye, N = normalize(n); float dry = 0.0;
         if (how.y == 1.0) {
           vec3 q = (rest - vec3(4.9, 143.84, 0.0)) / 0.8; bool head = q.y > -12.0 && side < 11.0; base *= tint.rgb;
-          if (tint.w > 0.5 && !head) {                 // tattoos
+          float jaw = mix(-5.3, -12.2, clamp(q.x / 10.0, 0.0, 1.0)), below = onArm > 0.5 ? 1.0 : 1.0 - smoothstep(jaw - 0.35, jaw + 0.35, q.y);
+          if (tint.w > 0.5 && below > 0.0) {           // tattoos, up to the jaw
             bool right = rest.z > 0.0; float d = (123.4 - rest.y) * 1.305;
             float axis = rest.y > 102.3 ? mix(20.7, 14.8, (rest.y - 102.3) / 21.1) : mix(23.9, 20.7, clamp((rest.y - 80.6) / 21.7, 0.0, 1.0)), mid = rest.y > 102.3 ? mix(-2.05, 1.8, (rest.y - 102.3) / 21.1) : mix(3.6, -2.05, clamp((rest.y - 80.6) / 21.7, 0.0, 1.0));
-            vec2 arm = vec2(rest.x - mid, side - axis); vec2 at2 = onArm > 0.5 ? vec2((788.0 + 92.0 * (0.5 + 0.5 * arm.x / max(length(arm), 0.01))) / 1024.0, (478.0 + 530.0 * clamp((d + 5.0) / 63.0, 0.0, 1.0)) / 1024.0)
-              : vec2((526.0 + 242.0 * (0.5 + 0.5 * clamp(rest.z / 15.5, -1.0, 1.0))) / 1024.0, (626.0 + 382.0 * clamp((rest.y - 77.4) / 53.5, 0.0, 1.0)) / 1024.0);
-            bool black = tint.w > 3.5 || (tint.w > 2.5 && right); bool drawn = !black && rest.y > 78.0 && (tint.w < 1.5 || tint.w > 2.5 || (onArm > 0.5 && !right));
-            if (black) { base = vec3(0.006); dry = 0.2; } else if (drawn) base *= mix(vec3(1.0), pow(texture2D(print, at2).rgb, vec3(2.2)), onArm > 0.5 ? smoothstep(80.0, 84.0, rest.y) : 1.0);
+            vec2 arm = vec2(rest.x - mid, side - axis), onChest = vec2((526.0 + 242.0 * (0.5 + 0.5 * clamp(rest.z / 15.5, -1.0, 1.0))) / 1024.0, (626.0 + 382.0 * clamp((rest.y - 77.4) / 53.5, 0.0, 1.0)) / 1024.0);
+            vec2 onLimb = vec2((788.0 + 92.0 * (0.5 + 0.5 * arm.x / max(length(arm), 0.01))) / 1024.0, (478.0 + 530.0 * clamp((d + 5.0) / 63.0, 0.0, 1.0)) / 1024.0);
+            float up = clamp((rest.y - 126.0) / 14.0, 0.0, 1.0); vec2 onNeck = vec2((788.0 + 92.0 * abs(fract(atan(rest.z, rest.x - 1.0) / 3.14159 * 1.0 + 0.68 + 0.12 * sin(rest.y * 0.45)) * 2.0 - 1.0)) / 1024.0, (478.0 + 530.0 * (tone.w > 0.5 ? 0.25 + up * 0.27 : 0.42 + up * 0.23)) / 1024.0);
+            bool one = tint.w > 1.5 && tint.w < 2.5, black = tint.w > 3.5 || (tint.w > 2.5 && right); vec3 inkNeck = texture2D(print, onNeck, -1.0).rgb, drawn = onArm > 0.5 ? texture2D(print, onLimb).rgb : one ? inkNeck : mix(texture2D(print, onChest).rgb, inkNeck, smoothstep(128.5, 130.5, rest.y));
+            float much = below * (black ? 1.0 : onArm > 0.5 ? smoothstep(80.0, 84.0, rest.y) : one ? smoothstep(122.0, 126.0, rest.y) : smoothstep(77.0, 79.0, rest.y)); if (one) much *= smoothstep(-0.3, 1.2, -rest.z);
+            if (!black && onArm < 0.5 && tone.w < 0.5) much *= 1.0 - smoothstep(8.6, 10.8, side) * smoothstep(120.0, 124.0, rest.y);      // petals fade out at the shoulder
+            base = mix(base, black ? vec3(0.006) : base * min(pow(drawn, vec3(2.2)) / tone.rgb, vec3(12.0)), much); if (black) dry = 0.2 * much;
           }
           if (head) {                                  // hairline, fade, beard and brows
             vec2 at3 = vec2(fract(atan(q.x, q.z) / 6.28319 + 0.25), (15.0 - q.y) / 30.0); vec3 m = texture2D(mask, at3, -1.0).rgb; m.r *= smoothstep(-12.0, -9.0, q.y) * (q.y < 3.0 && q.y > -5.5 && q.x < 3.0 ? 1.0 - smoothstep(7.7, 8.1, abs(q.z)) : 1.0); vec2 grain = vec2(at3.x * 1500.0, q.y * 34.0); float s = speck(floor(grain)), cover = m.r > 0.97 ? 1.0 : smoothstep(s - 0.12, s + 0.12, m.r * 1.06 - 0.05) * 0.75 + m.r * m.r * 0.25;
@@ -3992,7 +4021,7 @@ const HERO_FRAGMENT = `
           vec3 px = dFdx(e), py = dFdy(e); vec2 a = dFdx(t), b = dFdy(t); float s = sign(a.x * b.y - a.y * b.x);
           vec3 T = (px * b.y - py * a.y) * s, B = (py * a.x - px * b.x) * s; T -= N * dot(N, T); B -= N * dot(N, B);
           float m = max(dot(T, T), dot(B, B)); vec3 d = texture2D(bumps, t).xyz * 2.0 - 1.0;
-          if (m > 0.0) { m = inversesqrt(m); N = normalize(T * m * d.x - B * m * d.y + N * max(d.z, 0.2)); }
+          if (m > 0.0) { m = inversesqrt(m); N = normalize(T * m * d.x - B * m * d.y + N * max(d.z, 0.2)); N = normalize(mix(N, flatN, melt)); }
         }
         #endif
         // the same lamps as everyone else on the court
@@ -4172,7 +4201,7 @@ const gl3 = (() => {
       const prog = gl.createProgram(), sizes = [['pos0', 3], ['normal', 3], ['joint', 4], ['weight', 4], ['uv', 2]];
       gl.attachShader(prog, make(gl.VERTEX_SHADER, HERO_VERTEX)); gl.attachShader(prog, make(gl.FRAGMENT_SHADER, slope + `precision ${fine} float;` + HERO_FRAGMENT)); sizes.forEach(([name], i) => gl.bindAttribLocation(prog, i, name)); gl.linkProgram(prog);
       if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
-      const spot = name => gl.getUniformLocation(prog, name), bones = spot('bones'), color = spot('color'), how = spot('how'), looks = ['tint', 'shape', 'more', 'iris'].map(k => [k, spot(k)]), maskTex = picture();
+      const spot = name => gl.getUniformLocation(prog, name), bones = spot('bones'), color = spot('color'), how = spot('how'), looks = ['tint', 'shape', 'more', 'iris', 'tone', 'plain'].map(k => [k, spot(k)]), maskTex = picture();
       gl.useProgram(prog); gl.uniform1i(spot('art'), 3); gl.uniform1i(spot('bumps'), 4); gl.uniform1i(spot('shine'), 5); gl.uniform1i(spot('mask'), 6); gl.uniform1i(spot('print'), 0); gl.useProgram(now.prog);
       forHero = { prog, at: Object.fromEntries(names.map(k => [k, spot(k)])) };
       hero.draw = () => {
@@ -4182,8 +4211,9 @@ const gl3 = (() => {
         gl.uniform4fv(bones, hero.bones); const solid = !gl.isEnabled(gl.BLEND);
         for (const p of parts) {
           if (!heroShows(p.name)) continue; if (p.own) bind(p.own);
+          if (p.name === 'Chest' && p.made !== hero.chest) { const c = hero.chest.grown ??= growChest(hero.chest); p.made = hero.chest; p.count = c[1].length; gl.bufferData(gl.ARRAY_BUFFER, c[0], gl.STATIC_DRAW); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, c[1], gl.STATIC_DRAW); }
           gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, p.art); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, p.bumps); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, p.shine);
-          gl.uniform4fv(color, p.name === 'Body_Sock' && (bareAnkles() || look.more[3] < -0.5) ? (look.more[3] < -0.5 ? knit : ankle) : p.color); gl.uniform4fv(how, [p.rough, p.name === 'Body_Eye' ? 3 : p.name === 'Body_Sock' ? 4 : p.kind, p.bumpy ? 1 : 0, p.blend ? 1 : 0]);
+          gl.uniform4fv(color, p.name === 'Body_Sock' && (bareAnkles() || look.more[3] < -0.5) ? (look.more[3] < -0.5 ? knit : ankle) : p.color); gl.uniform4fv(how, [p.rough, p.name === 'Body_Eye' ? 3 : p.name === 'Body_Sock' ? 4 : p.kind, p.name === 'Chest' ? -1 : p.bumpy ? 1 : 0, p.blend ? 1 : 0]);
           if (p.blend && solid) { gl.enable(gl.BLEND); gl.depthMask(false); }
           gl.drawElements(gl.TRIANGLES, p.count, gl.UNSIGNED_SHORT, p.from);
           if (p.blend && solid) { gl.disable(gl.BLEND); gl.depthMask(true); } if (p.own) bind(buffers);
