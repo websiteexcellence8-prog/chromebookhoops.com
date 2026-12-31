@@ -2,12 +2,12 @@
 // Change a number, save, and refresh the game. Seconds, centimeters, meters and degrees.
 window.FEEL = {
   stance: {              // standing with the ball
-    drop: 25,            // cm his hips sink. Bigger = lower
-    feet: 2,             // how far apart his feet are, in shoulder widths
-    lean: 40,            // degrees his chest leans forward
+    drop: 11,            // cm his hips sink. Bigger = lower
+    feet: 1.6,           // how far apart his feet are, in shoulder widths
+    lean: 24,            // degrees his chest leans forward
     bounce: 4,           // cm he bobs with each dribble
     sway: 5,             // cm his weight shifts side to side
-    dribbleHigh: 46,     // cm the ball comes up from the floor
+    dribbleHigh: 67,     // cm the ball comes up from the floor
     dribbleFast: 1.35,   // 1 = the old speed
   },
   moves: {               // seconds each move takes, and cm he slides with it
@@ -26,7 +26,7 @@ window.FEEL = {
   },
   swing: {               // the wide swing
     reach: 88,           // cm the ball goes out to the side
-    height: 46,          // cm off the floor (his knee is about 50)
+    height: 61,          // cm off the floor (his knee is about 50)
     lean: 27,            // degrees he leans that way
     farLeg: 66,          // cm the straight leg goes out the other way
   },
@@ -34,7 +34,7 @@ window.FEEL = {
     distance: 2.7,       // meters
     time: 0.55,          // seconds, with the short slide at the end. Most of it is done by 0.4
     push: 2.2,           // bigger = faster off the push, longer slide
-    lower: 9,            // cm lower than his stance
+    lower: 5,            // cm lower than his stance
     lean: 20,            // degrees he leans into it
     cost: 0.25,          // stamina each burst uses (1 = the whole bar)
     refill: 0.13,        // stamina that comes back every second
