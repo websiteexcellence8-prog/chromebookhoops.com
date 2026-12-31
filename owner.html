@@ -92,7 +92,7 @@ const CHOICES = {
   tone: ['Brown', 'Deep', 'Dark', 'Tan', 'Light', 'Fair'], eyes: ['Brown', 'Hazel', 'Green', 'Blue'], brows: ['Medium', 'Thick', 'Thin'],
   nose: ['Medium', 'Wide', 'Narrow'], lips: ['Medium', 'Full', 'Thin'], jaw: ['Medium', 'Strong', 'Slim'], 
   head: ['Wide', 'Extra Wide', 'Medium', 'Slim'], cheeks: ['Medium', 'High', 'Full', 'Lean'], eyeshape: ['Medium', 'Round', 'Narrow'],
-  hair: ['Low Cut', 'Skin Fade', 'Waves', 'Short Fro', 'Big Afro', 'Braids', 'Long Braids', 'Short Dreads', 'Long Dreads', 'Pop Smoke Braids', 'Freeform Dreads'], ears: ['None', 'Diamond Studs', 'Gold Studs', 'Gold Hoops', 'Silver Hoops', 'Cross Earrings'], beard: ['Chin Beard', 'Goatee', 'Full Beard', 'Stubble', 'None'],
+  hair: ['Low Cut', 'Skin Fade', 'Waves', 'Short Fro', 'Big Afro', 'Braids', 'Long Braids', 'Short Dreads', 'Long Dreads', 'Pop Smoke Braids', 'Freeform Dreads', 'Curly Afro'], ears: ['None', 'Diamond Studs', 'Gold Studs', 'Gold Hoops', 'Silver Hoops', 'Cross Earrings'], beard: ['Chin Beard', 'Goatee', 'Full Beard', 'Stubble', 'None'],
   sound: ['On', 'Off'], clock: ['Off', 'On'], green: ['Huge', 'Medium', 'Small'], graphics: ['3D', 'Flat'],
   jumper: ['Patty Mills', 'Stephen Curry', 'Kevin Durant', 'Ray Allen', 'Michael Porter Jr.'],
   dribble: ['Basic', 'Ja Morant', 'Zach LaVine', 'Kyrie Irving', 'Giannis', 'My Dribble', 'Quick', 'Trae Young', 'Derrick Rose', 'Street'],
@@ -147,7 +147,7 @@ function change(key, by = 1) {
 }
 // Full fits: picking one sets every piece at once
 const OUTFITS = {
-  'Player Model': { hat: 'None', neck: 'None', shirt: 'White City Jersey', pants: 'White City Shorts', sleeves: 'White (One)', shoes: 'All Black', tattoos: 'Left Arm Sleeve' },
+  'Player Model': { hat: 'None', neck: 'None', shirt: 'White City Jersey', pants: 'White City Shorts', sleeves: 'None', shoes: 'All Black', tattoos: 'None' },
   Starter: { hat: 'None', neck: 'None', shirt: 'Grey Tee', pants: 'Black Sweatpants', sleeves: 'None', shoes: 'White Sneakers', tattoos: 'None' },
   'Basketball Godz': { hat: 'Godz Pharaoh', neck: 'None', shirt: 'None', pants: 'Godz Pants', sleeves: 'None', shoes: 'Gold Loafers', tattoos: 'Blackout' },
   'Gold Rush': { hat: 'Black Headband', neck: 'Pharaoh Collar', shirt: 'None', pants: 'Just Don Shorts', sleeves: 'Gold (Both)', shoes: 'Black & Red', tattoos: 'Blackout' },
@@ -166,7 +166,7 @@ function changeOutfit(by) {
 // Ready-made faces. "My Face" is whatever you made yourself, kept safe while you try the others
 const FACE_KEYS = ['tone', 'head', 'eyes', 'eyeshape', 'brows', 'nose', 'lips', 'cheeks', 'jaw', 'hair', 'beard'];
 const FACES = Object.fromEntries(Object.entries({
-  'Player Model': ['Brown', 'Medium', 'Brown', 'Medium', 'Medium', 'Medium', 'Medium', 'Medium', 'Medium', 'Big Afro', 'Goatee'],
+  'Player Model': ['Brown', 'Medium', 'Brown', 'Medium', 'Medium', 'Medium', 'Medium', 'Medium', 'Medium', 'Pop Smoke Braids', 'None'],
   Rookie:     ['Brown', 'Medium', 'Brown', 'Round', 'Thin', 'Medium', 'Medium', 'Full', 'Slim', 'Low Cut', 'None'],
   Veteran:    ['Dark', 'Wide', 'Brown', 'Narrow', 'Thick', 'Wide', 'Full', 'Lean', 'Strong', 'Skin Fade', 'Full Beard'],
   'Big Man':  ['Deep', 'Extra Wide', 'Brown', 'Medium', 'Thick', 'Wide', 'Full', 'Full', 'Strong', 'Low Cut', 'Chin Beard'],
@@ -228,7 +228,7 @@ const BODY_TYPES = {
   Burly: { chest: 1.17, waist: 1.17, arms: 1.24, legs: 1.14, cut: 0.3, about: 'The biggest frame' },
 };
 const PLAIN_BODY = BODY_TYPES.Regular;
-const bodyType = () => BODY_TYPES[makerRow().body || build.body] || PLAIN_BODY;      // the creator shows the one you're looking at
+const bodyType = () => fitted ? PLAIN_BODY : BODY_TYPES[makerRow().body || build.body] || PLAIN_BODY;      // the creator shows the one you're looking at
 const TAKEOVERS = {
   Sharpshooter: { color: '#3ddc74', needs: 'shooting', ok: () => share('three') >= 25, about: 'Bigger green window on threes' },
   Slasher: { color: '#ff4d5e', needs: 'finishing', ok: () => share('dunk') >= 25, about: 'Faster, and dunks from further out' },
@@ -243,9 +243,10 @@ function fixTakeover() { if (!TAKEOVERS[build.takeover]?.ok()) build.takeover = 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const idealWeight = () => 190 * (build.height / 75) ** 2;
 const tall = () => build.height / 75;                                      // 1 = 6'3"
-const girth = () => 1 + (build.weight / idealWeight() - 1) * 0.72;          // 1 = lean
-const limb = () => 1 + (girth() - 1) * 0.9;
-const armLength = () => 1 + (build.wing - build.height - 4) * 0.025;
+let fitted = false;                               // true while clothes, hair and hats are being fitted to the realistic player
+const girth = () => fitted ? 1 : 1 + (build.weight / idealWeight() - 1) * 0.72;          // 1 = lean
+const limb = () => fitted ? 1 : 1 + (girth() - 1) * 0.9;
+const armLength = () => fitted ? 0.8 : 1 + (build.wing - build.height - 4) * 0.025;
 function limits(key) {
   const h = build.height - 69, long = build.wing - build.height, heavy = Math.max(0, girth() - 1);
   switch (key) {
@@ -2675,14 +2676,14 @@ function openPart([verts, tris, extra], uv = true) {
 }
 const HEAD = openPart(SCAN.head), HAND = openPart(SCAN.hand), SHOE = openPart(SCAN.shoe, false);
 // How far the scan reaches in every direction from the middle of the head, so hair, beards and hats sit right on it
-const REACH = (() => {
-  const A = 128, B = 80, far = new Float32Array(A * B), { p, tris } = HEAD;
+const makeReach = ({ p, tris }, ear) => {
+  const A = 128, B = 80, far = new Float32Array(A * B);
   for (let i = 0; i < tris.length; i += 3) {
     const a = tris[i] * 3, b = tris[i + 1] * 3, c = tris[i + 2] * 3;
     for (let u = 0; u <= 5; u++) for (let v = 0; v <= 5 - u; v++) {
       const k = 5 - u - v, f = (p[a] * u + p[b] * v + p[c] * k) / 5, h = (p[a + 1] * u + p[b + 1] * v + p[c + 1] * k) / 5; let r = (p[a + 2] * u + p[b + 2] * v + p[c + 2] * k) / 5;
       if (h < -12.2) continue;
-      if (Math.abs(r) > 7.05 && h < 3.2 && h > -6 && f < 2) r = Math.sign(r) * 7.05;      // not the ears
+      if (Math.abs(r) > ear && h < 3.2 && h > -6 && f < 2) r = Math.sign(r) * ear;      // not the ears
       const y = h - 1.5, l = Math.hypot(f, y, r), x = Math.floor((Math.atan2(f, r) / 6.28319 + 1) % 1 * A), z = Math.min(B - 1, Math.floor(Math.acos(y / l) / 3.14159 * B));
       if (l > far[z * A + x]) far[z * A + x] = l;
     }
@@ -2692,7 +2693,8 @@ const REACH = (() => {
     const l = Math.hypot(f, y, r) || 1, x = ((Math.atan2(f, r) / 6.28319 + 1) % 1) * A - 0.5 + A, z = clamp(Math.acos(clamp(y / l, -1, 1)) / 3.14159 * B - 0.5, 0, B - 1.001), i = Math.floor(x), j = Math.floor(z), s = x - i, t = z - j;
     const at = (a, b) => far[b * A + a % A]; return (at(i, j) * (1 - s) + at(i + 1, j) * s) * (1 - t) + (at(i, j + 1) * (1 - s) + at(i + 1, j + 1) * s) * t;
   };
-})();
+};
+const SCAN_REACH = makeReach(HEAD, 7.05); let HERO_REACH = SCAN_REACH; const REACH = (f, y, r) => (fitted ? HERO_REACH : SCAN_REACH)(f, y, r);
 const scanInk = (tone, mid) => rgb(tone).map((v, k) => v * 255 / mid[k]);
 function scanHead() {                            // your face choices push the scan around a little
   const { n, p, q, t, tris } = HEAD, d = mesh.data, base = mesh.n, ink = scanInk(skinTone(), FACE_MID), plainCfg = { nose: 'Medium', lips: 'Medium', cheeks: 'Medium', jaw: 'Medium' }, mine = {};
@@ -2762,11 +2764,12 @@ function popSmoke() {                            // the braided hair model, laid
 // Hair grown in layers: every layer keeps fewer strands than the one under it. grow(v, t, k) -> [length, how full 0-1]
 const HAIR_INK = [0.050, 0.036, 0.030];
 function hairLayers(rows, cols, layers, from, to, grow, wrap = true, size = 9, a0 = 0, a1 = Math.PI * 2, curl = 0.1) {
+  if (fitted) { if (a1 - a0 > 6) maskGrid(from, to, grow, a0, a1); else maskBeard(); }
   const tint = [], skin = rgb(skinTone());         // first the scalp itself, shaded in where hair grows, so fades melt into the skin
-  surface(rows, cols, wrap, (i, j) => {
+  if (!fitted) surface(rows, cols, wrap, (i, j) => {
     const t = a0 + (a1 - a0) * j / (wrap ? cols : cols - 1), k = i / (rows - 1), v0 = from(t), v = v0 + (to - v0) * k, full = clamp(grow(v, t, k)[1], 0, 1); tint.push(full); return skullPoint(v, t, full < 0.02 ? -0.5 : 0.04);
   }, () => HAIR3);
-  for (let i = 0, o = (mesh.n - rows * cols) * 13; i < rows * cols; i++, o += 13) { const q = Math.min(1, tint[i] * 1.05) ** 0.8; for (let k = 0; k < 3; k++) mesh.data[o + 6 + k] = skin[k] * 0.92 * (1 - q) + HAIR_INK[k] * 1.4 * q; mesh.data[o + 9] = 0.1; mesh.data[o + 10] = 0.3; }
+  if (!fitted) for (let i = 0, o = (mesh.n - rows * cols) * 13; i < rows * cols; i++, o += 13) { const q = Math.min(1, tint[i] * 1.05) ** 0.8; for (let k = 0; k < 3; k++) mesh.data[o + 6 + k] = skin[k] * 0.92 * (1 - q) + HAIR_INK[k] * 1.4 * q; mesh.data[o + 9] = 0.1; mesh.data[o + 10] = 0.3; }
   layers = Math.min(layers, Math.floor((30000 - mesh.n) / (rows * cols)));      // hands, shoes and head together stay under 30,000 points
   if (layers < 1) return;
   for (let l = 0; l < layers; l++) {
@@ -2818,7 +2821,7 @@ function faceDepth(x, h) {                       // how far each spot of the fac
 const FACE_UV = (x, h) => [clamp(0.25 + x / 32, 0.004, 0.496), clamp(0.25 + (14 - h) / 27 * 0.75, 0.254, 0.996)];
 function buildHead() {
   const fine = detail >= 1, lots = fine ? 1 : 0.55, N = q => Math.max(8, Math.round(q * lots));
-  scanHead(); earrings();
+  if (fitted) clearMask(); else scanHead(); earrings();
   if (BEARDS[cfg.beard] || cfg.beard === 'Stubble') {
     const stub = cfg.beard === 'Stubble', long = stub ? 0.12 : BEARDS[cfg.beard].thick * 0.85;
     hairLayers(N(40), N(58), stub ? 0 : 3, () => 0.3, 8.7, (v, t) => {
@@ -2826,15 +2829,16 @@ function buildHead() {
       return [k * long * (0.7 + under * 0.4), stub ? k * 0.5 : clamp(k * 1.35, 0, 0.97)];
     }, false, 13, Math.PI / 2 - 1.95, Math.PI / 2 + 1.95, 0.05);
   }
-  if (cfg.hair === 'Pop Smoke Braids' && cfg.hat !== 'Godz Pharaoh' && !COVERS.includes(cfg.hat)) popSmoke();
+  if (cfg.hair === 'Pop Smoke Braids' && cfg.hat !== 'Godz Pharaoh' && !COVERS.includes(cfg.hat)) { if (!fitted) popSmoke(); }      // the realistic player wears the model's own
+  else if (fitted && cfg.hair === 'Curly Afro' && cfg.hat !== 'Godz Pharaoh' && !COVERS.includes(cfg.hat)) maskCurls();
   else if (cfg.hat !== 'Godz Pharaoh') {               // clean hairline, shorter at the sides
-    const big = cfg.hair === 'Big Afro', fro = big || cfg.hair === 'Short Fro', fade = cfg.hair === 'Skin Fade', rows = cfg.hair.includes('Braids'), free = cfg.hair === 'Freeform Dreads', waves = cfg.hair === 'Waves', covered = COVERS.includes(cfg.hat), dread = cfg.hair.includes('Dreads');
+    const big = cfg.hair === 'Big Afro', curly = cfg.hair === 'Curly Afro', fro = big || curly || cfg.hair === 'Short Fro', fade = cfg.hair === 'Skin Fade', rows = cfg.hair.includes('Braids'), free = cfg.hair === 'Freeform Dreads', waves = cfg.hair === 'Waves', covered = COVERS.includes(cfg.hat), dread = cfg.hair.includes('Dreads');
     const start = t => { const s = Math.sin(t), c = Math.abs(Math.cos(t)); return s > 0 ? 10.02 - clamp((c - 0.8) / 0.05, 0, 1) * 1.85 - clamp((c - 0.9) / 0.06, 0, 1) * 1.45 : 6.7 - Math.min(1, -s * 1.6) * 1.9; };
     const grow = (v, t, k) => {
       const c = Math.abs(Math.cos(t)), s = Math.sin(t), top = clamp((v - 8.6) / 2.6, 0, 1), side = s > 0 ? clamp((c - 0.55) / 0.3, 0, 1) : 1, edge = clamp(k * (s > 0 && c < 0.8 ? 16 : 9), 0, 1);
       let long = 0.34 + 0.25 * top, full = edge * 0.97;
       if (big) { const p = skullPoint(v, t), y = p[1] - 5.6, f = p[0] + 1.2, l = Math.hypot(f, y, p[2]); long = Math.max(0.6, 14.6 + 0.7 * Math.sin(t * 5 + v) * Math.sin(v * 2.1 + t) - l) * ease(clamp(k * 5 + 0.08, 0, 1)); full = Math.min(1, edge * 1.5); }
-      else if (fro) long = Math.min(1, k * 7 + 0.15) * (0.9 + top * 2);
+      else if (fro) long = Math.min(1, k * 7 + 0.15) * (curly ? 2.2 + top * 2.6 : 0.9 + top * 2);
       else if (fade) { const low = clamp((k - 0.12) / 0.5, 0, 1); full *= 1 - side * (1 - low ** 1.1); long = 0.2 + top * 0.8; }
       else if (waves) { long = 0.16; full *= 0.8 + 0.16 * Math.sin(k * 62); }
       else if (rows && !covered) { long = 0.05; full *= 0.5; }
@@ -2897,7 +2901,7 @@ function earrings() {
   if (cfg.ears === 'None') return;
   const gold = cfg.ears.startsWith('Gold'), metal = gold ? GOLD : mat('#dfe5ee', 0.95, 1), ice = mat('#eef6ff', 1, 1);
   for (const e of [1, -1]) {
-    const lobe = [-0.5, -4, e * 7.75];
+    const lobe = fitted ? [0.4, -2.9, e * 8.3] : [-0.5, -4, e * 7.75];
     if (cfg.ears.includes('Studs')) { ball3(lobe, [0.78, 0.78, 0.45], metal, 8); if (!gold) ball3(V.add(lobe, [0, 0, e * 0.25]), [0.56, 0.56, 0.42], ice, 5); }
     else if (cfg.ears.includes('Hoops')) surface(25, 7, true, (i, j) => { const q = i / 24 * Math.PI * 2, b = j / 7 * Math.PI * 2, r = 1.55 + Math.cos(b) * 0.27; return [lobe[0] + Math.sin(q) * r, lobe[1] - 1.35 + Math.cos(q) * r, lobe[2] + Math.sin(b) * 0.27]; }, () => metal);
     else { ball3(lobe, [0.4, 0.4, 0.35], metal, 6); const y = lobe[1] - 2.3, bar = (a, b) => tube([{ p: a, a: 0.26, b: 0.26, m: metal }, { p: b, a: 0.26, b: 0.26, m: metal }], 6, [0.3, 0.2, 1]); bar([lobe[0], lobe[1], lobe[2]], [lobe[0], y - 1.2, lobe[2]]); bar([lobe[0] - 0.95, y + 0.35, lobe[2]], [lobe[0] + 0.95, y + 0.35, lobe[2]]); }
@@ -2925,7 +2929,7 @@ function beardAt(away, a, h, painted = true) {                   // 0 = bare ski
 const shade = (hex, k) => '#' + rgb(hex).map(v => Math.round(clamp(v * k, 0, 1) * 255).toString(16).padStart(2, '0')).join('');
 let headKey = '', headData = null, headIndex = null;
 function placeHead(origin, cl, sl) {
-  const key = [cfg.tone, cfg.jaw, cfg.nose, cfg.lips, cfg.cheeks, cfg.eyeshape, cfg.hair, cfg.beard, cfg.hat, cfg.ears, detail].join();
+  const key = [cfg.tone, cfg.jaw, cfg.nose, cfg.lips, cfg.cheeks, cfg.eyeshape, cfg.hair, cfg.beard, cfg.hat, cfg.ears, cfg.brows, fitted, detail].join();
   if (key !== headKey) {
     const n = mesh.n, i = mesh.i;
     buildHead();
@@ -3119,7 +3123,7 @@ function bodySizes() {                              // the sizes of this build
   const shape = h => (type.waist + (type.chest - type.waist) * gently((h - 8) / 24)) * (1 - trim * belt(h)), neck = h => gently((h - 43) / 6);
   const sizes = (s, h) => { const n = neck(h), a = wide * shape(h) * (1 - n) + thick * (0.6 + type.arms * 0.4) * n, b = deep * (0.35 + shape(h) * 0.65) * (1 - n) + thick * (0.6 + type.arms * 0.4) * n; s[0] *= a; s[1] *= a; s[2] *= b; s[3] *= b; };
   const grow = k => s => { for (let i = 0; i < 4; i++) s[i] *= k; };
-  return { type, wide, thick, long, deep, arms, legs, shape, sizes, up: UPPER * long, fore: FORE * long, S: 16.6 * wide * (0.25 + type.chest * 0.75), hipR: HIP_R * wide, cut: type.cut,
+  return { type, wide, thick, long, deep, arms, legs, shape, sizes, up: UPPER * long, fore: FORE * long, S: fitted ? 14.7 : 16.6 * wide * (0.25 + type.chest * 0.75), hipR: fitted ? 8 : HIP_R * wide, cut: type.cut,
     torso: column(TORSO, -14, 64, sizes), arm: column(ARM, 0, 60, grow(arms)), leg: column(LEG, 0, 74, grow(legs)) };
 }
 function fields(F) {                             // distance to the bare body; r is always the outward side
@@ -3223,14 +3227,14 @@ const mean = (o, a, b, c) => { o.f = (a.f + b.f + c.f) / 3; o.h = (a.h + b.h + c
 let inkCount = 0, bodyKey = '', bodySkin = null, bodyBuilt = 0;
 const pieces = new Map();                        // finished pieces, so changing your shirt doesn't redo your shorts
 function sculpt(cell, only = 99) {               // only: how many new pieces to make this time
-  const F = bodySizes(), B = fields(F), size = [build.wing - build.height, girth().toFixed(3), F.cut, F.arms, F.legs, F.type.chest, F.type.waist].join();
+  const F = bodySizes(), B = fields(F), size = [fitted, build.wing - build.height, girth().toFixed(3), F.cut, F.arms, F.legs, F.type.chest, F.type.waist].join();
   let owed = false;
   const { wide, deep, thick, long, arms, legs, S } = F, parts = [], long0 = long;
   const shirt = SHIRTS[cfg.shirt], worn = cfg.shirt !== 'None', art = artInk(), skinTint = mat(skinTone(), 0.3, 0.3), plain = inked() ? INK3 : skinTint, paper = mat('#ffffff', 0.3, 0.3);
   const godz = cfg.pants === 'Godz Pants', don = cfg.pants === 'Just Don Shorts', pants = PANTS[cfg.pants], longs = pants.long;
   const place = (f, h, r) => {                   // where a point is on the body
     const o = Math.abs(r), [ad, ax] = B.armAt(h, o), [ld, lx] = B.legAt(h, o), dT = B.trunk(f, h, o);
-    const am = h > 8 || ad > 20 ? gently(0.5 + (dT - B.armD(f, h, o)) / 9) * gently((o - S + 9) / 5) : 0;
+    const am = h > 8 || ad > 20 ? gently(0.5 + (dT - B.armD(f, h, o)) / 9) * gently((o - S + (fitted ? 6 : 9)) / 5) : 0;
     const lm = h < 5 && am < 0.5 ? gently(0.5 + (dT - B.legD(f, h, o)) / 9) * gently((5 - h) / 6) * gently(o / 3.5 + Math.max(0, -13 - h) / 3) : 0;
     return { f, h, r, o, ad, ax, ld, lx, am, lm, side: r >= 0 ? 1 : -1 };
   };
@@ -3244,6 +3248,7 @@ function sculpt(cell, only = 99) {               // only: how many new pieces to
   };
   // dist: the shape. cuts: edges to follow. paint(place) -> material, or null to leave that bit out
   const add = (name, dist, lo, hi, cuts, paint, uv, puff = 0) => {
+    if (fitted && (cfg.shirt === 'White City Jersey' && /^(shirt|print|skin)/.test(name) || cfg.pants === 'White City Shorts' && /^pants/.test(name))) return;      // he came with these on
     name += '|' + size; const had = pieces.get(name), step = cell;
     if (had && (had.cell === cell || only <= 0)) { if (had.cell !== cell) owed = true; pieces.delete(name); pieces.set(name, had); parts.push(had); return; }
     only--;
@@ -3296,6 +3301,7 @@ function sculpt(cell, only = 99) {               // only: how many new pieces to
     if (p.am > 0.5 && p.ad > 56.6) return null;
     if (p.lm > 0.5 && (p.ld > 70.5 || p.ld < legFrom)) return null;
     if (p.h < 6.4 && p.am < 0.5 && p.lm <= 0.5) return null;
+    if (fitted && (sleeve || p.am > 0.35 || p.h < 0 || p.h > (worn ? 42 : 45.5))) return null;      // he has his own arms, legs and neck
     if (worn) { if (sleeve ? (p.am > 0.4 ? p.ad < sleeveEnd - 5 : p.h < 41 && p.h > -20) : p.am < 0.05 && p.h < 27 && p.h > -20) return null; }
     const dark = halfInk() && p.side > 0;
     if (art && oneArm() && !(onArm(p) && p.side < 0)) return plain;
@@ -3324,6 +3330,7 @@ function sculpt(cell, only = 99) {               // only: how many new pieces to
       if (sleeve && h < 16) d = melt(d, B.legD(f, h, r) - 3 + Math.max(0, h - 1) * 0.5, 5);
       const [ad, ax] = B.armAt(h, r); d = melt(d, slice(arm, ad, ax, f, 6.4 * arms + 1.2) + tight(ad), h > 33 ? 6 : 4);
       if (d > 2.5) return d;
+      if (fitted) d += Math.max(0, h - 48.5) * 1.6;      // collars lie flat on his shoulders
       const low = gently((26 - h) / 20), pit = Math.exp(-(((r - S + 1) / 6) ** 2) - ((h - 32) / 8) ** 2), elbow = ad > 8 ? Math.exp(-(((ad - 29) / 9) ** 2)) + (loose ? Math.exp(-(((ad - 45) / 5) ** 2)) : 0) : 0;
       return d - (0.03 + low * 0.1) * wave(f, h, r) * (sleeve ? 1 : 0.6) - pit * 0.3 * Math.sin(r * 0.62 - h * 0.7) - elbow * 0.26 * Math.sin(ad * 1.25 + f * 0.6 + Math.sin(f * 0.8));
     };
@@ -3381,7 +3388,7 @@ function sculpt(cell, only = 99) {               // only: how many new pieces to
 }
 let bodySize = '';
 function bodySkinNow() {
-  const size = [build.weight, build.height, build.wing, makerRow().body || build.body].join(), key = [size, cfg.tone, cfg.shirt, cfg.pants, cfg.sleeves, cfg.tattoos].join(), fine = detail >= 1 ? 1.25 : 1.8, now = performance.now();
+  const size = fitted ? 'fitted' : [build.weight, build.height, build.wing, makerRow().body || build.body].join(), key = [size, cfg.tone, cfg.shirt, cfg.pants, cfg.sleeves, cfg.tattoos].join(), fine = detail >= 1 ? 1.25 : 1.8, now = performance.now();
   if (key !== bodyKey) {
     const sliding = bodySkin && size !== bodySize && now - bodyBuilt < 900;      // sliding through sizes: rough now, sharp once you stop
     bodySkin = sculpt(sliding ? 2.6 : fine); bodySkin.cell = sliding ? 2.6 : fine; bodyKey = key; bodySize = size; bodyBuilt = performance.now();
@@ -3428,11 +3435,11 @@ const HEAD_SIZE = 0.86;
 function buildBody() {
   mesh.n = 0; mesh.i = 0;
   if (heroComing()) return;                      // still downloading: better nobody than the old body
-  if (heroOn()) return buildHero();             // the old body below stays for the AI, Flat graphics, and as a spare
-  const type = bodyType(), pose = pose3(), wide = girth(), thick = limb(), long = armLength(), jersey = cfg.shirt !== 'None';
+  if (heroOn() && !fitted) return buildHero();             // the old body below stays for the AI, Flat graphics, and as a spare
+  const type = bodyType(), pose = fitted ? hero.pose : pose3(), wide = girth(), thick = limb(), long = armLength(), jersey = cfg.shirt !== 'None';
   const plain = inked() ? INK3 : mat(skinTone(), 0.3, 0.3), art = artInk(), bare = plain, paper = mat('#ffffff', 0.3, 0.3), shirt = SHIRTS[cfg.shirt], cl = Math.cos(pose.lean), sl = Math.sin(pose.lean);
   const cr = Math.cos(pose.roll || 0), sr = Math.sin(pose.roll || 0), cw = Math.cos(pose.twist || 0), sw = Math.sin(pose.twist || 0);
-  const torso = (f, h, r) => {                   // torso space turns, leans forward and tips sideways from the hips
+  const torso = fitted ? (f, h, r) => hero.on('Spine2', [f + 1.6, h + 82.4, r]) : (f, h, r) => {                   // torso space turns, leans forward and tips sideways from the hips
     const f2 = f * cw - r * sw, r2 = f * sw + r * cw, up = h * cl - f2 * sl;
     return [pose.hip[0] + f2 * cl + h * sl, pose.hip[1] + up * cr - r2 * sr, pose.hip[2] + r2 * cr + up * sr];
   };
@@ -3443,7 +3450,7 @@ function buildBody() {
   const N = (h, a, f) => ({ p: torso(f, h, 0), a: a * (0.5 + headWide() / 2), b: a, m: bare });
   // how the chest and hips are turned; the hips only lean half as far, so the back curves
   const turnOf = (q, w = 1) => { const c = Math.cos(pose.lean * q), n = Math.sin(pose.lean * q), a = Math.cos((pose.twist || 0) * w), b = Math.sin((pose.twist || 0) * w), e = Math.cos((pose.roll || 0) * q), g = Math.sin((pose.roll || 0) * q); return [a * c, n, -b * c, -a * n * e - b * g, c * e, b * n * e - a * g, b * e - a * n * g, c * g, a * e + b * n * g]; };
-  const chestTurn = turnOf(1), hipTurn = turnOf(0.45, 0.4), chestBone = pin(chestTurn, [0, 0, 0], pose.hip), hipBone = pin(hipTurn, [0, 0, 0], pose.hip);
+  const chestTurn = fitted ? hero.turn[hero.at.Spine2] : turnOf(1), hipTurn = fitted ? hero.turn[0] : turnOf(0.45, 0.4), chestBone = pin(chestTurn, [0, 0, 0], fitted ? torso(0, 0, 0) : pose.hip), hipBone = pin(hipTurn, [0, 0, 0], fitted ? hero.on('Hips', [0.8, 84, 0]) : pose.hip);
   if (shirt?.hood) {                               // hood lying on the back, and a thick collar
     tube(smooth([-1, -0.6, 0, 0.6, 1].map(q => ({ p: torso(-6.5 - 3.4 * (1 - q * q), 46.5 - 3 * (1 - q * q), q * 10), a: 2.6 + 1.9 * (1 - q * q), b: 3 + 2.6 * (1 - q * q), m: cloth0 })), 4), 14, [0, 1, 0]);
     tube([N(44, 6, -1.6), N(47, 7.2, -1.4), N(49.6, 7.2, -0.7), N(50.6, 6.7, -0.4), N(50.6, 5.7, -0.4)].map(q => ({ ...q, m: cloth0 })), 20, right, null, false);
@@ -3453,6 +3460,10 @@ function buildBody() {
   for (const side of [1, -1]) {
     const bare = halfInk() && side === 1 ? INK3 : plain;
     const S0 = [0, 41, side * build3.S], raise = pose.windArm !== undefined ? 0 : clamp((pose.hands[side][1] - 128) / 45, 0, 1), S = torso(0, 41 + raise * 2.5, side * (build3.S - raise));      // shoulders come up with the arms
+    if (fitted) {                                  // his own arm, already posed: sleeves go on it
+      const p = n => hero.pos[hero.at[(side > 0 ? 'Right' : 'Left') + n]]; joints[side > 0 ? 4 : 13] = chestBone;
+      limbBones(chestTurn, S0, p('Arm'), [0, -ARM0[0], side * ARM0[1]], p('ForeArm'), p('Hand'), hero.hints[side], build3.up, true).forEach((b, i) => { joints[(side > 0 ? 5 : 14) + i] = b; }); continue;
+    }
     let hand = pose.hands[side], hint = pose.elbows[side];
     const up = 29 * long, fore = 27 * long;
     if (pose.windArm !== undefined) {
@@ -3474,7 +3485,7 @@ function buildBody() {
     if (side === 1 && pose.point) pose.tip = at(13.3 + BALL_R / tall(), -3.1 * thick, 0);
   }
 
-  if (pose.prop) buildProp(pose.prop, pose.tip);
+  if (pose.prop && !fitted) buildProp(pose.prop, pose.tip);
 
   // legs, shorts or pants, sleeves and shoes
   const godz = cfg.pants === 'Godz Pants', pants = PANTS[cfg.pants], longs = pants.long && !godz, cloth = mat('#f7f2ea', 0.16), hem3 = mat(pants.trim[0], 0.12);
@@ -3482,14 +3493,14 @@ function buildBody() {
   for (const side of [1, -1]) {
     const bare = halfInk() && side === 1 ? INK3 : plain;
     const foot = pose.feet[side], cp = Math.cos(foot.pitch), sp = Math.sin(foot.pitch);
-    const ct = Math.cos(foot.turn || 0), st = Math.sin(foot.turn || 0), right = [-st, 0, ct];      // toes can point outward
-    const sole = (f, h) => { const q = 11 + (f - 11) * cp + h * sp; return [foot.p[0] + q * ct, foot.p[1] + (11 - f) * sp + h * cp, foot.p[2] + q * st]; };      // pivots on the ball of the foot
-    const [hip, K, A] = legLine(pose, side, sole(0, 8), foot.knee);
+    const ct = Math.cos(foot.turn || 0), st = Math.sin(foot.turn || 0), S = side > 0 ? 'Right' : 'Left', own = fitted ? hero.turn[hero.at[S + 'Foot']] : null, right = fitted ? turned(own, [0, 0, 1]) : [-st, 0, ct];      // toes can point outward
+    const sole = fitted ? (f, h) => { const at = hero.rest[hero.at[S + 'Foot']]; return hero.on(S + 'Foot', [at[0] + f, h, at[2] + side * f * 0.17]); } : (f, h) => { const q = 11 + (f - 11) * cp + h * sp; return [foot.p[0] + q * ct, foot.p[1] + (11 - f) * sp + h * cp, foot.p[2] + q * st]; };      // pivots on the ball of the foot
+    const [hip, K, A] = fitted ? ['UpLeg', 'Leg', 'Foot'].map(n => hero.pos[hero.at[S + n]]) : legLine(pose, side, sole(0, 8), foot.knee);
     const T = t => V.mix(hip, K, t), C = t => V.mix(K, A, t), calf = V.mul([-1, 0, 0], 1.3);
-    const stout = thick * type.legs, L = (p, a, b = a, m = bare) => ({ p, a: a * stout, b: b * stout, m });
-    const thighTop = V.add(pose.hip, [0, -1, side * HIP_R * wide]), backward = V.mul(foot.knee || [1, 0.1, side * 0.16], -1);
+    const stout = thick * type.legs * (fitted ? 0.86 : 1), L = (p, a, b = a, m = bare) => ({ p, a: a * stout, b: b * stout, m });
+    const thighTop = fitted ? hip : V.add(pose.hip, [0, -1, side * HIP_R * wide]), backward = V.mul(foot.knee || [1, 0.1, side * 0.16], -1);
     joints[side > 0 ? 22 : 28] = hipBone;
-    limbBones(hipTurn, [0, -1, side * build3.hipR], thighTop, [0, -LEG0[0], side * LEG0[1]], K, A, backward, THIGH, false).forEach((b, i) => { joints[(side > 0 ? 23 : 29) + i] = b; });
+    limbBones(hipTurn, [0, -1, side * build3.hipR], thighTop, [0, -LEG0[0], side * LEG0[1]], K, A, backward, THIGH, false).map((b, i) => fitted ? longer(b, [0, -LEG0[0], side * LEG0[1]], [0, -1, side * build3.hipR], i < 2 ? 0.98 : 1.17, i < 2 ? hip : K) : b).forEach((b, i) => { joints[(side > 0 ? 23 : 29) + i] = b; });
     const plumb = turned(hipTurn, [0, -1, 0]), now = V.unit(V.sub(K, hip)), lean = V.cross(plumb, now), tail = side > 0 ? 33 : 35;      // shirt tail
     joints[tail] = hipBone; joints[tail + 1] = pin(times(about(V.unit(lean), Math.atan2(Math.hypot(...lean), V.dot(plumb, now))), hipTurn), [0, -1, side * build3.hipR], thighTop);
     const socks = !godz && !longs && (legsOn === '(Both)' || (legsOn === '(One)' && side === 1));      // the Godz pants always show bare ankles
@@ -3502,14 +3513,15 @@ function buildBody() {
     const gold = cfg.shoes === 'Gold Loafers', shiny = cfg.shoes === 'Gold Sneakers', boots = cfg.shoes === 'Combat Boots', kicks = SHOES[cfg.shoes];
     const upper = gold || shiny ? GOLD : mat(kicks[0], 0.3), under = gold ? DARK_GOLD : mat(kicks[1], 0.25), lace = mat(kicks[2], 0.1);
     const F = (f, h, a, b, m) => ({ p: sole(f, h), a, b, m });
-    if (gold) loafer(sole, socks ? sock : bare, K, stout, right);
+    if (fitted && cfg.shoes === 'All Black') ;     // the pair that came with him
+    else if (gold) loafer(sole, socks ? sock : bare, K, stout, right);
     else {
       scanShoe(sole, right, side, upper, under, lace);
     }
     if (!gold) {
       const up = V.unit(V.sub(K, A)), cuffAt = (d, a, b, m = upper) => ({ p: V.add(A, V.mul(up, d)), a: a * stout, b: b * stout, m });
       if (boots) tube(smooth([F(0.2, 4.6, 3.6, 4.2, upper), cuffAt(0, 4.1, 4.6), cuffAt(6, 5.2, 5.6), cuffAt(10.5, 6, 6.4), cuffAt(10.8, 4, 4.3)], 2), 16, right, null, false);
-      else if (!longs && !godz) { const knit = socks ? sock : mat('#e9e9e6', 0.1); tube(smooth([F(0.4, 5.4, 2.9, 3.5, knit), cuffAt(0.2, 3.5, 3.9, knit), cuffAt(3.4, 3.45, 3.7, knit), cuffAt(6.5, 3.9, 4.3, knit), cuffAt(9, 4.6, 5.1, knit), cuffAt(9.4, 4.5, 5, knit), cuffAt(9.5, 3.2, 3.4, knit)], 3), 20, right, (n, c, s) => 0.05 * Math.sin(Math.atan2(s, c) * 24), false); }
+      else if (!longs && !godz && !fitted) { const knit = socks ? sock : mat('#e9e9e6', 0.1); tube(smooth([F(0.4, 5.4, 2.9, 3.5, knit), cuffAt(0.2, 3.5, 3.9, knit), cuffAt(3.4, 3.45, 3.7, knit), cuffAt(6.5, 3.9, 4.3, knit), cuffAt(9, 4.6, 5.1, knit), cuffAt(9.4, 4.5, 5, knit), cuffAt(9.5, 3.2, 3.4, knit)], 3), 20, right, (n, c, s) => 0.05 * Math.sin(Math.atan2(s, c) * 24), false); }
     }
   }
   if (cfg.neck === 'Gold Chain' || cfg.neck === 'Dog Tags') {
@@ -3529,10 +3541,10 @@ function buildBody() {
   }
 
   // head
-  const tilt = pose.nod ?? pose.lean, ch = Math.cos(tilt), sh = Math.sin(tilt), neck = torso(1.8, BODY.head - BODY.hip, 0);      // the head can stay up while the body leans
+  const tilt = pose.nod ?? pose.lean, ch = Math.cos(tilt), sh = Math.sin(tilt), neck = fitted ? V.sub(hero.on('Head', headSpot(-1, -8, 0)), turned(hero.turn[hero.at.Head], [-1, -8, 0])) : torso(1.8, BODY.head - BODY.hip, 0);      // the head can stay up while the body leans
   const headAt = (f, h, r) => [neck[0] + f * ch + h * sh, neck[1] + h * ch - f * sh, neck[2] + r], broad = headWide(), HR = (h, a, b, f, m) => ({ p: headAt(f, h, 0), a: a * broad, b, h, m });
   const headTurn = [ch, sh, 0, -sh, ch, 0, 0, 0, 1], under = headAt(-1, -8, 0), headFrom = mesh.n;
-  joints[0] = hipBone; joints[1] = chestBone; joints[2] = pin(headTurn, [-0.8, 57, 0], headAt(-2.6, -8, 0));
+  joints[0] = hipBone; joints[1] = chestBone; joints[2] = fitted ? chestBone : pin(headTurn, [-0.8, 57, 0], headAt(-2.6, -8, 0));
   placeHead(headAt(0, 0, 0), ch, sh);
   const loop = (h, a, b, tilt, r, tallness, m) => surface(33, 8, true, (i, j) => {
     const t = i / 32 * Math.PI * 2, q = j / 8 * Math.PI * 2, c = Math.cos(t), s = Math.sin(t);
@@ -3585,8 +3597,8 @@ function buildBody() {
       for (const e of [-1, 1]) { tube(smooth([[0, 12.6, 4.6, 1.6], [0, 14.6, 7.4, 2.4], [0.4, 12.6, 10.4, 3], [0.8, 8, 11.6, 3.3], [1, 3.6, 11.8, 2.2]].map(([f, h, r, w]) => ({ p: headAt(f, h, e * r * broad), a: 1.5, b: w, m: fur })), 4), 12, [1, 0, 0]); ball3(headAt(1.7, 7.6, e * 11.6 * broad), [1, 3, 1.9], inner, 8); }
     }
   }
-  for (let i = headFrom * 13; i < mesh.n * 13; i += 13) for (let q = 0; q < 3; q++) mesh.data[i + q] = under[q] + (mesh.data[i + q] - under[q]) * HEAD_SIZE;
-  placeBody(sculpted, joints, pose.flex ? pose.flex * 2 : 0);
+  for (let i = headFrom * 13; i < mesh.n * 13; i += 13) for (let q = 0; q < 3; q++) mesh.data[i + q] = under[q] + (mesh.data[i + q] - under[q]) * (fitted ? HERO_HEAD : HEAD_SIZE);
+  placeBody(sculpted, joints, pose.flex && !fitted ? pose.flex * 2 : 0);
 }
 
 // ---- Tattoos and camo, painted onto a picture that wraps around the body. Boxes are [x, y, width, height]
@@ -3686,6 +3698,83 @@ const flipped = m => [m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]];
 const refit = (a0, b0, a, b) => times(axes(a, b), flipped(axes(a0, b0)));      // the turn that takes one pair of directions onto another
 const swingTo = (a, b) => { const x = V.cross(a, b), s = Math.hypot(...x); return s < 1e-6 ? [1, 0, 0, 0, 1, 0, 0, 0, 1] : about(V.mul(x, 1 / s), Math.atan2(s, V.dot(a, b))); };
 const twistOf = (from, to, u) => { const side = V.unit(V.cross(u, Math.abs(u[0]) < 0.7 ? [1, 0, 0] : [0, 0, 1])), p = turned(from, turned(flipped(to), side)), flat = V.sub(p, V.mul(u, V.dot(p, u))); return -Math.atan2(V.dot(V.cross(side, flat), u), V.dot(side, flat)); };
+// ---- Dressing him. The game's clothes, hats and hair are built the way they always were, just cut to his size and hung on his bones
+const HERO_HEAD = 0.8, HERO_EYES = [4.9, 143.84, 0];      // the game's head units on his head: how big one is, and where the middle sits
+const headSpot = (f, h, r) => [HERO_EYES[0] + f * HERO_HEAD, HERO_EYES[1] + h * HERO_HEAD, r * HERO_HEAD];
+const longer = (m, u, from, k, to) => { const s = [0, 1, 2].flatMap(i => [0, 1, 2].map(j => (i === j ? 1 : 0) + (k - 1) * u[i] * u[j])); return pin(times(m.slice(0, 9), s), k > 1 ? V.add(from, V.mul(u, THIGH)) : from, to); };      // stretch cloth along a leg
+hero.on = (name, p) => { const i = hero.at[name]; return V.add(hero.pos[i], turned(hero.turn[i], V.sub(p, hero.rest[i]))); };      // a spot on him, wherever that bone is now
+hero.hints = {};
+const bareAnkles = () => cfg.shoes === 'Gold Loafers' || cfg.pants === 'Godz Pants';
+const heroHat = () => cfg.hat === 'Godz Pharaoh' || COVERS.includes(cfg.hat);
+const heroShows = name => {                      // which parts of the file are on him right now
+  if (/Tank|Trim/.test(name)) return cfg.shirt === 'White City Jersey'; if (name === 'Body_Shorts') return cfg.pants === 'White City Shorts';
+  if (/Shoes|Sole|Lace/.test(name)) return cfg.shoes === 'All Black'; if (name === 'Curls') return cfg.hair === 'Curly Afro' && !heroHat(); if (/^Hair/.test(name)) return cfg.hair === 'Pop Smoke Braids' && !heroHat();
+  return !(name === 'Body_Sock' && PANTS[cfg.pants].long && cfg.pants !== 'Godz Pants' && cfg.shoes !== 'All Black' && !bareAnkles());
+};
+// Hairlines and beards are shaded into his skin from one small picture wrapped around the head: across = angle, up = height
+const MASK_W = 1024, MASK_H = 512, mask = document.createElement('canvas'); mask.width = MASK_W; mask.height = MASK_H; const maskInk = mask.getContext('2d'), softInk = Object.assign(document.createElement('canvas'), { width: MASK_W, height: MASK_H }).getContext('2d');
+const maskX = a => ((a / 6.28319 + 1.25) % 1) * MASK_W, maskY = h => (15 - h) / 30 * MASK_H;      // the seam is behind the head
+function clearMask() { maskInk.globalCompositeOperation = 'source-over'; maskInk.fillStyle = '#000'; maskInk.fillRect(0, 0, MASK_W, MASK_H); maskInk.globalCompositeOperation = 'lighten'; browMask(); hero.masked = true; }
+function maskGrid(from, to, grow, a0, a1) {
+  const R = 90, C = 300; for (let j = 0; j < C; j++) for (let i = 0; i < R; i++) {
+    const t = a0 + (a1 - a0) * (j + 0.5) / C, k = i / (R - 1), v0 = from(t), v = v0 + (to - v0) * k, full = Math.min(1, clamp(grow(v, t, k)[1], 0, 1) ** 0.7 * 1.05); if (full < 0.01) continue;
+    const p = skullPoint(v, t), q = skullPoint(Math.min(13, v + (to - v0) / R), t), x = maskX(Math.atan2(p[0], p[2])), y1 = maskY(p[1]), y0 = Math.min(maskY(q[1]), y1 - 1), w = 7; maskInk.fillStyle = `rgb(${Math.round(full * 255)},0,0)`;
+    for (const s of [0, -MASK_W, MASK_W]) maskInk.fillRect(x - w / 2 + s, y0 - 1, w, y1 - y0 + 2);
+  }
+}
+function maskBeard() {                           // every spot of the jaw asked directly, then softened a touch
+  const img = softInk.createImageData(MASK_W, MASK_H), much = cfg.beard === 'Stubble' ? 0.5 : 1;
+  for (let y = Math.floor(maskY(4)); y < maskY(-13); y++) for (let x = 0; x < MASK_W; x++) {
+    const o = (y * MASK_W + x) * 4, a = ((x + 0.5) / MASK_W - 0.25) * 6.28319, f = Math.sin(a), side = Math.abs(Math.cos(a)), h = 15 - (y + 0.5) / MASK_H * 30; img.data[o + 3] = 255; if (f < -0.4) continue;
+    const far = HERO_REACH(f, (h - 1.5) / 9, side), away = Math.atan2((side * far / 7.4) ** 1.15, Math.sign(f) * (Math.abs(f) * far / 9.6) ** 1.15) * 57.3;
+    img.data[o] = 255 * much * clamp(beardAt(away, side * far * 0.9, h) * 1.2, 0, 1);
+  }
+  softInk.putImageData(img, 0, 0); maskInk.filter = 'blur(2.5px)'; maskInk.drawImage(softInk.canvas, 0, 0); maskInk.filter = 'none';
+}
+function browMask() {                            // thicker: more hairs. Thinner: skin over the lower edge
+  if (cfg.brows === 'Medium') return; let seed = 5; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  for (const e of [1, -1]) for (let i = 0; i < 420; i++) {
+    const t = rnd(), r = 1.1 + t * 4.5, h = 4.05 + Math.sin(Math.min(1, t * 1.25) * 2.0) * 0.85 - Math.max(0, t - 0.65) * 1.5, thin = cfg.brows === 'Thin', y = h + (thin ? -0.36 - rnd() * 0.22 : (rnd() - 0.5) * (1.25 - t * 0.75)), f = Math.sqrt(Math.max(1, 105 - r * r)), x = maskX(Math.atan2(f, e * r));
+    maskInk.strokeStyle = thin ? 'rgba(0,255,0,0.35)' : `rgba(255,0,0,${0.35 + rnd() * 0.4})`; maskInk.lineWidth = thin ? 3 : 1.1; maskInk.beginPath(); maskInk.moveTo(x, maskY(y)); maskInk.lineTo(x - e * (3 + rnd() * 3), maskY(y + 0.25 - t * 0.45)); maskInk.stroke();
+  }
+}
+// ---- Curly Afro: a sharp line across the front, faded temples and neck, and thousands of real little curls
+const curlLine = away => { const pts = [[0, 8.5], [30, 8.45], [35.5, 8.1], [38, 5.3], [50, 3.6], [64, 1.5], [80, 1.2], [100, 0.8], [118, -1.4], [140, -3.4], [180, -4.2]]; let i = 1; while (i < pts.length - 1 && away > pts[i][0]) i++; const [x0, y0] = pts[i - 1], [x1, y1] = pts[i]; return y0 + (y1 - y0) * clamp((away - x0) / (x1 - x0), 0, 1); };
+function maskCurls() {
+  for (let x = 0; x < MASK_W; x += 2) {
+    const a = ((x + 1) / MASK_W - 0.25) * 6.28319, away = Math.abs(Math.atan2(Math.cos(a), Math.sin(a))) * 57.3, line = curlLine(away), soft = 0.16 + 3.6 * clamp((away - 40) / 14, 0, 1);
+    const g = maskInk.createLinearGradient(0, maskY(line), 0, maskY(line + soft)); g.addColorStop(0, '#000'); if (soft > 1) { g.addColorStop(0.3, '#620000'); g.addColorStop(0.65, '#c40000'); } g.addColorStop(1, '#ff0000'); maskInk.fillStyle = g; maskInk.fillRect(x, 0, 2, maskY(line));
+  }
+}
+function curlShape(up) {                         // how far the hair stands off the head in one direction [forward, up, right]
+  const flat = Math.hypot(up[0], up[2]), away = Math.abs(Math.atan2(up[2], up[0])) * 57.3, skin = HERO_REACH(up[0], up[1], up[2]), h = up[1] * skin + 1.5, over = h - curlLine(away) - (away > 38 ? 2.9 : 0.55) - 0.7 * bump(away, 0, 38, 0, 7, 1); if (over < 0 && flat > 0.05) return [skin, 0];
+  const edge = ease(clamp(over / (away < 38 ? 0.9 : 3.2), 0, 1)), top = clamp((up[1] - 0.2) / 0.6, 0, 1); return [skin, edge * (4.3 + top * 1.1 + (up[0] > 0 ? up[0] * 0.8 : 0))];
+}
+function growCurls() {                           // built once: [points, corners] ready for the graphics chip, hanging on the HairRoot bone
+  let seed = 77; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, data = [], index = [], bone = hero.at.HairRoot;
+  const put = (p, n, u) => { data.push(...headSpot(p[0], p[1] + 1.5, p[2]), ...n, bone, 0, 0, 0, 1, 0, 0, 0, u, 0); return data.length / 16 - 1; };
+  const full = [], R = 44, C = 72; for (let i = 0; i <= R; i++) for (let j = 0; j <= C; j++) {      // the dark middle of the hair
+    const q = 0.001 + i / R * 2.25, a = j / C * 6.28319, d = [Math.sin(q) * Math.cos(a), Math.cos(q), Math.sin(q) * Math.sin(a)], [skin, long] = curlShape(d), at = V.mul(d, skin + (long ? long * 0.60 : -0.35)); full.push(long > 0); put(at, d, 0);
+    if (i && j) { const k = data.length / 16 - 1; if (full[k] && full[k - 1] && full[k - C - 1] && full[k - C - 2]) index.push(k, k - 1, k - C - 1, k - 1, k - C - 2, k - C - 1); }
+  }
+  for (let n = 0, tries = 0; n < 2900 && tries < 20000; tries++) {
+    const y = 1 - tries % 4099 / 4099 * 1.62, a = tries * 2.39996, f = Math.sqrt(Math.max(0, 1 - y * y)), d = [Math.cos(a) * f, y, Math.sin(a) * f], [skin, long] = curlShape(d); if (long < 0.25) continue; n++;
+    const size = 0.40 + rnd() * 0.22, way = V.unit(V.add(d, [rnd() * 1.6 - 0.8, rnd() * 1.6 - 0.8, rnd() * 1.6 - 0.8])), x = V.unit(V.cross(way, Math.abs(way[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])), z = V.cross(way, x), mid = V.mul(d, skin + long * (0.70 + rnd() * 0.32)), turn = rnd() * 6.28, wide = 0.12 + rnd() * 0.07, S = 7, light = 0.35 + rnd() * 0.65;
+    for (let k = 0; k <= S; k++) {
+      const q = turn + k / S * 7.4, out = V.add(V.mul(x, Math.cos(q)), V.mul(z, Math.sin(q))), c = V.add(mid, V.add(V.mul(out, size * (1 - k / S * 0.25)), V.mul(way, (k / S - 0.5) * size * 1.9))), nn = V.unit(V.add(out, V.mul(d, 0.7)));
+      const lo = put(V.add(c, V.mul(way, -wide)), nn, light); put(V.add(c, V.mul(way, wide)), nn, light); if (k) index.push(lo, lo - 2, lo - 1, lo, lo - 1, lo + 1);
+    }
+  }
+  return [Float32Array.from(data), Uint16Array.from(index)];
+}
+function heroLook() {                            // every choice his skin and face need, as numbers for the graphics chip
+  const lin = hex => rgb(hex).map(v => v ** 2.2), t = lin(skinTone()), t0 = lin(TONES.Brown), shirt = SHIRTS[cfg.shirt], iris = { Hazel: '#8a7434', Green: '#5f8f58', Blue: '#6f9ccc' }[cfg.eyes], ends = cfg.shirt === 'None' || !shirt.sleeve ? 0 : shirt.sleeve === 1 ? 52.5 : shirt.sleeve * UPPER;
+  return {
+    tint: [...t.map((v, i) => v > t0[i] ? (v / t0[i]) ** 0.6 : v / t0[i]), inked() ? 4 : halfInk() ? 3 : oneArm() ? 2 : artInk() ? 1 : 0],
+    shape: [{ Medium: 0, Wide: 0.24, Narrow: -0.2 }[cfg.nose], { Medium: 0, Full: 1, Thin: -0.8 }[cfg.lips], { Medium: 0, High: 1, Full: 2, Lean: 3 }[cfg.cheeks], { Medium: 0, Strong: 0.08, Slim: -0.08 }[cfg.jaw]],
+    more: [({ 'Extra Wide': 1.12, Wide: 1.06, Medium: 1, Slim: 0.95 })[cfg.head], { Medium: 0, Round: 0.2, Narrow: -0.22 }[cfg.eyeshape], ends ? 123.4 - (ends - 4) * 0.765 : cfg.shirt === 'White City Jersey' ? 999 : 998, cfg.pants === 'Godz Pants' ? 34 : PANTS[cfg.pants].long ? 1 : cfg.sleeves.endsWith('(Both)') ? -1 : cfg.sleeves.endsWith('(One)') ? -2 : 0],      // head width, lids, skin above this is under a sleeve, legs under long pants
+    iris: iris ? [...lin(iris), 1] : [0, 0, 0, 0] };
+}
 const FINGERS = ['Index', 'Middle', 'Ring', 'Pinky'];
 function heroPose(pose) {                        // the game's pose, put on his bones. Only turns are worked out here (plus where the hips are): every joint keeps the file's own spacing, so nothing stretches
   const T = {}, at = hero.at, step = (from, to) => V.sub(hero.rest[at[to]], hero.rest[at[from]]), arm = {};
@@ -3724,7 +3813,7 @@ function heroPose(pose) {                        // the game's pose, put on his 
       const turn = times(swingTo(V.unit(out), V.unit(V.add(V.unit(out), V.mul(V.unit(way), lift * 0.62)))), T.Spine2), from = V.add(collar, turned(turn, out0)), [elbow, wrist] = bend3(from, Math.hypot(...V.sub(goal, from)) > most ? V.add(from, V.mul(V.unit(V.sub(goal, from)), most)) : goal, a, b, hint);      // never quite locked straight
       return { turn, from, elbow, wrist, u: V.unit(V.sub(elbow, from)), w: V.unit(V.sub(wrist, elbow)) };
     };
-    let r = reach(hand), dir = null, face = null; const R = BALL_R / tall(), thick = 1.9, long = 0.062 * HERO_K;
+    hero.hints[side] = hint; let r = reach(hand), dir = null, face = null; const R = BALL_R / tall(), thick = 1.9, long = 0.062 * HERO_K;
     if (side === 1 && pose.point) { dir = [0.05, 1, 0]; face = [1, 0, 0]; }
     else if (side === 1 && pose.snap) { dir = V.unit([0.9, -0.55, 0]); face = [-0.55, -0.9, 0]; }
     else if (pose.palm === side) { dir = pose.fingers || V.unit([0.85, -0.45, 0]); face = [0, -1, 0]; }
@@ -3775,6 +3864,7 @@ function buildHero() {                           // instead of buildBody, for yo
   hero.ball = ball.held && !pose.prop ? [bx * s + bz * c, (player.y - ball.y) / size, bz * s - bx * c] : null;
   if (pose.prop && pose.prop.ball !== 'finger') hero.ball = pose.prop.ball;
   heroPose(pose);
+  const keep = detail; hero.pose = pose; fitted = true; try { buildBody(); } finally { fitted = false; detail = keep; }
   if (pose.prop) buildProp(pose.prop, V.add(hero.tip, [0, BALL_R / size, 0]));
 }
 function readGlb(bytes) {                        // the parts of a .glb file this game needs
@@ -3805,6 +3895,11 @@ async function loadHero(gl, picture, done) {     // the whole file into one buff
       art: await get(look.baseColorTexture), bumps: await get(m.normalTexture), shine: await get(look.metallicRoughnessTexture) });
     n += pos.length / 3; q += tris.length;
   }
+  { const p = new Float32Array(points * 3), tris = [], O = HERO_EYES; for (let i = 0; i < points; i++) for (let k = 0; k < 3; k++) p[i * 3 + k] = (data[i * 16 + k] - O[k]) / HERO_HEAD;      // his head in the game's head units, so hats, hair and beards sit right on it
+    for (const part of parts) if (part.kind === 1) for (let i = part.from / 2; i < part.from / 2 + part.count; i += 3) if (p[index[i] * 3 + 1] > -13) tris.push(index[i], index[i + 1], index[i + 2]);
+    HERO_REACH = makeReach({ p, tris }, 7.75); }
+  const curls = growCurls(), own = [gl.createBuffer(), gl.createBuffer()]; gl.bindBuffer(gl.ARRAY_BUFFER, own[0]); gl.bufferData(gl.ARRAY_BUFFER, curls[0], gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, own[1]); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, curls[1], gl.STATIC_DRAW);
+  parts.push({ name: 'Curls', from: 0, count: curls[1].length, own, color: [0.011, 0.010, 0.011, 1], rough: 0.5, kind: 2, blend: false, bumpy: false });
   parts.sort((a, b) => a.blend - b.blend);       // see-through edges go on last
   const buffers = [gl.createBuffer(), gl.createBuffer()]; gl.bindBuffer(gl.ARRAY_BUFFER, buffers[0]); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffers[1]); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, index, gl.STATIC_DRAW);
   gl.activeTexture(gl.TEXTURE3); const sharp = gl.getExtension('EXT_texture_filter_anisotropic'), blank = {};
@@ -3817,13 +3912,23 @@ async function loadHero(gl, picture, done) {     // the whole file into one buff
   gl.activeTexture(gl.TEXTURE0); done(parts, buffers);
 }
 const HERO_VERTEX = `
-      attribute vec3 pos, normal; attribute vec4 joint, weight; attribute vec2 uv;
-      uniform vec2 turn, tilt; uniform vec4 frame, place, lens; uniform mediump vec3 drop; uniform vec4 bones[166];
-      varying vec3 n, w, e; varying vec2 t;
+      attribute vec3 pos0, normal; attribute vec4 joint, weight; attribute vec2 uv;
+      uniform vec2 turn, tilt; uniform vec4 frame, place, lens; uniform mediump vec3 drop; uniform vec4 bones[166], shape, more, how;
+      varying vec3 n, w, e, rest; varying vec2 t;
+      float hump(float a, float b, float x, float y) { a /= x; b /= y; return exp(-a * a - b * b); }
       vec3 spin(vec3 v) { return vec3(v.x * turn.x - v.z * turn.y, v.y, v.x * turn.y + v.z * turn.x); }
       vec3 lean(vec3 a) { return vec3(a.x, a.y * tilt.y - a.z * tilt.x, a.y * tilt.x + a.z * tilt.y); }
       void main() {
-        vec3 at = vec3(0.0), out3 = vec3(0.0);
+        vec3 at = vec3(0.0), out3 = vec3(0.0), pos = pos0; rest = pos0;
+        if (pos0.y > 132.0 && abs(pos0.z) < 13.0) {      // the face you made: nose, lips, cheeks, jaw, lids, width
+          vec3 q = (pos0 - vec3(4.9, 143.84, 0.0)) / 0.8; float a = abs(q.z), ahead = clamp((q.x - 6.0) / 2.5, 0.0, 1.0);
+          q.z *= 1.0 + shape.x * hump(q.z, q.y + 2.8, 2.2, 1.7) * clamp((q.x - 10.2) / 1.2, 0.0, 1.0);
+          q.y += 0.22 * shape.y * (hump(q.z, q.y + 5.0, 2.4, 0.6) - hump(q.z, q.y + 7.0, 2.4, 0.8)) * ahead; q.x += 0.28 * shape.y * hump(q.z, q.y + 6.0, 2.3, 1.1) * ahead;
+          float bone = hump(a - 4.9, q.y + 1.1, 2.0, 1.8), hollow = hump(a - 5.0, q.y + 5.4, 1.9, 2.6); vec2 push = shape.z < 0.5 ? vec2(0.0) : shape.z < 1.5 ? vec2(0.45, -0.2) : shape.z < 2.5 ? vec2(0.1, 0.6) : vec2(0.0, -0.55); float puff = (bone * push.x + hollow * push.y) * clamp((q.x - 2.0) / 3.0, 0.0, 1.0); q.x += puff * 0.6; q.z += sign(q.z) * puff * 0.7;
+          q.z *= 1.0 + shape.w * clamp((-3.0 - q.y) / 5.0, 0.0, 1.0) * clamp((13.0 + q.y) / 2.0, 0.0, 1.0) * clamp((q.x + 2.0) / 5.0, 0.0, 1.0);
+          if (how.y != 3.0) q.y += more.y * (q.y > 0.0 ? 1.0 : -0.7) * hump(a - 3.4, q.y - (q.y > 0.0 ? 0.8 : -0.7), 1.7, 0.7) * ahead;
+          q.z *= mix(1.0, more.x, smoothstep(-11.0, -6.0, q.y)); pos = q * 0.8 + vec3(4.9, 143.84, 0.0);
+        }
         for (int i = 0; i < 4; i++) {
           float k = i == 0 ? weight.x : i == 1 ? weight.y : i == 2 ? weight.z : weight.w; int b = int((i == 0 ? joint.x : i == 1 ? joint.y : i == 2 ? joint.z : joint.w) + 0.5) * 2;
           vec4 q = bones[b]; at += k * (pos + 2.0 * cross(q.xyz, cross(q.xyz, pos) + q.w * pos) + bones[b + 1].xyz); out3 += k * (normal + 2.0 * cross(q.xyz, cross(q.xyz, normal) + q.w * normal));
@@ -3840,13 +3945,42 @@ const HERO_VERTEX = `
         gl_Position = vec4(p.x / frame.x, (p.y - frame.y) / frame.z, -p.z / 300.0, 1.0);
       }`;
 const HERO_FRAGMENT = `
-      varying vec3 n, w, e; varying vec2 t; uniform sampler2D art, bumps, shine; uniform mediump vec3 drop; uniform vec4 color, how;      // how: roughness, kind (1 skin, 2 hair), has bumps, see-through
+      varying vec3 n, w, e, rest; varying vec2 t; uniform sampler2D art, bumps, shine, mask, print; uniform vec4 tint, more, iris;
+      float speck(vec2 p) { p = fract(p * vec2(0.1031, 0.1137)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.31); } uniform mediump vec3 drop; uniform vec4 color, how;      // how: roughness, kind (1 skin, 2 hair, 3 eyes), has bumps, see-through
       float ggx(float nh, float r) { float a = r * r, d = nh * nh * (a * a - 1.0) + 1.0; return a * a / (3.14159 * d * d); }
       void main() {
-        vec4 ink = texture2D(art, t);
+        vec4 ink = texture2D(art, t); float side = abs(rest.z), onArm = step(rest.y > 113.0 ? 11.0 : 14.4, side) * step(60.0, rest.y) * step(rest.y, 136.0);
+        if (how.y == 0.0 && more.z < 900.0 && rest.y > 79.5 && rest.y < 120.0) discard;      // his shorts stop under a shirt that hangs over them
+        bool sock = how.y == 4.0; vec3 dye = sock && more.w < -0.5 && more.w > -1.5 || sock && more.w < -1.5 && rest.z > 0.0 ? color.rgb : sock && more.w < -0.5 ? vec3(1.0) : color.rgb;
+        if (how.y == 1.0) {                          // skin that's under clothes isn't there
+          if (more.z < 900.0 && rest.y < 134.0 && rest.y > 60.0 && (onArm > 0.5 ? rest.y > more.z : length(vec2(side * 0.9, rest.x - 1.5)) > 8.0 || rest.y < 128.0)) discard;
+          if (more.z > 997.0 && more.z < 998.5 && onArm < 0.5 && rest.y > 66.0 && rest.y < 112.0) discard;
+          if (more.w < -0.5 && rest.y < 57.0 && (more.w > -1.5 || rest.z > 0.0)) discard;
+          if (more.w > 0.5 && rest.y < 68.0 && rest.y > more.w && onArm < 0.5) discard;
+        }
         if (drop.z > 0.5 && how.w > 0.5 && ink.a < 0.5) discard;
         if (drop.z > 0.5 && drop.z < 1.5) { gl_FragColor = vec4(0.0, 0.0, 0.0, 0.13 + (drop.z - 1.0) * 1.16); return; }
-        vec3 base = pow(ink.rgb, vec3(2.2)) * color.rgb, N = normalize(n);
+        vec3 base = pow(ink.rgb, vec3(2.2)) * dye, N = normalize(n); float dry = 0.0;
+        if (how.y == 1.0) {
+          vec3 q = (rest - vec3(4.9, 143.84, 0.0)) / 0.8; bool head = q.y > -12.0 && side < 11.0; base *= tint.rgb;
+          if (tint.w > 0.5 && !head) {                 // tattoos
+            bool right = rest.z > 0.0; float d = (123.4 - rest.y) * 1.305;
+            float axis = rest.y > 102.3 ? mix(20.7, 14.8, (rest.y - 102.3) / 21.1) : mix(23.9, 20.7, clamp((rest.y - 80.6) / 21.7, 0.0, 1.0)), mid = rest.y > 102.3 ? mix(-2.05, 1.8, (rest.y - 102.3) / 21.1) : mix(3.6, -2.05, clamp((rest.y - 80.6) / 21.7, 0.0, 1.0));
+            vec2 arm = vec2(rest.x - mid, side - axis); vec2 at2 = onArm > 0.5 ? vec2((788.0 + 92.0 * (0.5 + 0.5 * arm.x / max(length(arm), 0.01))) / 1024.0, (478.0 + 530.0 * clamp((d + 5.0) / 63.0, 0.0, 1.0)) / 1024.0)
+              : vec2((526.0 + 242.0 * (0.5 + 0.5 * clamp(rest.z / 15.5, -1.0, 1.0))) / 1024.0, (626.0 + 382.0 * clamp((rest.y - 77.4) / 53.5, 0.0, 1.0)) / 1024.0);
+            bool black = tint.w > 3.5 || (tint.w > 2.5 && right); bool drawn = !black && rest.y > 78.0 && (tint.w < 1.5 || tint.w > 2.5 || (onArm > 0.5 && !right));
+            if (black) { base = vec3(0.006); dry = 0.2; } else if (drawn) base *= mix(vec3(1.0), pow(texture2D(print, at2).rgb, vec3(2.2)), onArm > 0.5 ? smoothstep(80.0, 84.0, rest.y) : 1.0);
+          }
+          if (head) {                                  // hairline, fade, beard and brows
+            vec2 at3 = vec2(fract(atan(q.x, q.z) / 6.28319 + 0.25), (15.0 - q.y) / 30.0); vec3 m = texture2D(mask, at3, -1.0).rgb; m.r *= smoothstep(-12.0, -9.0, q.y) * (q.y < 3.0 && q.y > -5.5 && q.x < 3.0 ? 1.0 - smoothstep(7.7, 8.1, abs(q.z)) : 1.0); vec2 grain = vec2(at3.x * 1500.0, q.y * 34.0); float s = speck(floor(grain)), cover = m.r > 0.97 ? 1.0 : smoothstep(s - 0.12, s + 0.12, m.r * 1.06 - 0.05) * 0.75 + m.r * m.r * 0.25;
+            float close = 1.0; 
+            #ifdef SLOPE
+            close = 1.0 - smoothstep(0.6, 1.6, fwidth(grain.y));
+            #endif
+            cover = mix(m.r, cover, close); base = mix(base, vec3(0.085, 0.036, 0.019) * 1.25 * tint.rgb, m.g * 0.85); base = mix(base, vec3(0.010, 0.008, 0.008), cover * 0.96); dry = cover * 0.35;
+          }
+        }
+        if (how.y == 3.0 && iris.w > 0.5) { float hi = max(base.r, max(base.g, base.b)), lo = min(base.r, min(base.g, base.b)); base = mix(base, iris.rgb * clamp(hi * 3.2, 0.0, 1.3), smoothstep(0.35, 0.6, (hi - lo) / max(hi, 0.001)) * step(0.004, hi)); }
         #ifdef SLOPE
         vec3 faceN = cross(dFdx(e), dFdy(e)); if (dot(N, faceN) < 0.0) N = -N;      // both sides of the cloth
         #else
@@ -3862,11 +3996,12 @@ const HERO_FRAGMENT = `
         }
         #endif
         // the same lamps as everyone else on the court
-        float skin = how.y == 1.0 ? 1.0 : 0.0, hair = how.y == 2.0 ? 1.0 : 0.0, rough = clamp(how.x * texture2D(shine, t).g, 0.12, 1.0);
+        if (how.y == 2.0 && how.z < 0.5) { base *= 0.15 + 2.2 * t.x; dry = t.x < 0.02 ? 0.5 : 0.0; }      // no two curls the same
+        float skin = how.y == 1.0 ? 1.0 : 0.0, hair = how.y == 2.0 ? 1.0 : 0.0, rough = clamp(how.x * texture2D(shine, t).g + dry, 0.12, 1.0);
         vec3 Lk = normalize(vec3(-0.52, 0.66, 0.55)), Lf = normalize(vec3(0.85, 0.22, 0.42)), Lr = normalize(vec3(0.55, 0.55, -0.62)), Lb = normalize(vec3(-0.75, 0.35, -0.5)), E = vec3(0, 0, 1);
         float k = dot(N, Lk), f = max(dot(N, Lf), 0.0), nv = max(N.z, 0.03);
         vec3 wrap = vec3(0.30, 0.13, 0.08), kd = mix(vec3(max(k, 0.0)), max((vec3(k) + wrap) / (1.0 + wrap), 0.0), skin);
-        vec3 lit = kd * vec3(1.95, 1.88, 1.80) + f * vec3(0.34, 0.38, 0.46) + mix(vec3(0.085, 0.075, 0.075), vec3(0.30, 0.32, 0.37), N.y * 0.5 + 0.5); lit += how.y == 0.0 ? vec3(0.20, 0.18, 0.16) * (0.5 - N.y * 0.5) : vec3(0.0); lit *= mix(0.62, 1.0, smoothstep(0.0, 0.6, N.z));      // light coming back up off the floor
+        vec3 lit = kd * vec3(1.95, 1.88, 1.80) + f * vec3(0.34, 0.38, 0.46) + mix(vec3(0.085, 0.075, 0.075), vec3(0.30, 0.32, 0.37), N.y * 0.5 + 0.5); lit += how.y == 0.0 || how.y == 4.0 ? vec3(0.20, 0.18, 0.16) * (0.5 - N.y * 0.5) : vec3(0.0); lit *= mix(0.62, 1.0, smoothstep(0.0, 0.6, N.z));      // light coming back up off the floor
         float fres = 0.04 + 0.96 * pow(1.0 - nv, 5.0) * 0.4;
         vec3 col = base * lit + (max(k, 0.0) * ggx(max(dot(N, normalize(Lk + E)), 0.0), rough) * vec3(2.3, 2.2, 2.05) + f * ggx(max(dot(N, normalize(Lf + E)), 0.0), rough) * vec3(0.5, 0.56, 0.7)) * fres * (hair > 0.5 ? 0.45 : skin > 0.5 ? 0.42 : 0.75);
         col += pow(1.0 - nv, 3.2) * (max(dot(flatN, Lr), 0.0) * vec3(0.75, 0.85, 1.05) + max(dot(flatN, Lb), 0.0) * vec3(0.5, 0.52, 0.6)) * mix(0.35, 0.16, hair) * (0.25 + base * 2.0);
@@ -4034,22 +4169,24 @@ const gl3 = (() => {
     let forHero = null;
     if (NEW_PLAYER) loadHero(gl, picture, (parts, buffers) => {
       const slope = gl.getExtension('OES_standard_derivatives') ? '#extension GL_OES_standard_derivatives : enable\n#define SLOPE\n' : '', fine = gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT).precision ? 'highp' : 'mediump';
-      const prog = gl.createProgram(), sizes = [['pos', 3], ['normal', 3], ['joint', 4], ['weight', 4], ['uv', 2]];
+      const prog = gl.createProgram(), sizes = [['pos0', 3], ['normal', 3], ['joint', 4], ['weight', 4], ['uv', 2]];
       gl.attachShader(prog, make(gl.VERTEX_SHADER, HERO_VERTEX)); gl.attachShader(prog, make(gl.FRAGMENT_SHADER, slope + `precision ${fine} float;` + HERO_FRAGMENT)); sizes.forEach(([name], i) => gl.bindAttribLocation(prog, i, name)); gl.linkProgram(prog);
       if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
-      const spot = name => gl.getUniformLocation(prog, name), bones = spot('bones'), color = spot('color'), how = spot('how');
-      gl.useProgram(prog); gl.uniform1i(spot('art'), 3); gl.uniform1i(spot('bumps'), 4); gl.uniform1i(spot('shine'), 5); gl.useProgram(now.prog);
+      const spot = name => gl.getUniformLocation(prog, name), bones = spot('bones'), color = spot('color'), how = spot('how'), looks = ['tint', 'shape', 'more', 'iris'].map(k => [k, spot(k)]), maskTex = picture();
+      gl.useProgram(prog); gl.uniform1i(spot('art'), 3); gl.uniform1i(spot('bumps'), 4); gl.uniform1i(spot('shine'), 5); gl.uniform1i(spot('mask'), 6); gl.uniform1i(spot('print'), 0); gl.useProgram(now.prog);
       forHero = { prog, at: Object.fromEntries(names.map(k => [k, spot(k)])) };
       hero.draw = () => {
-        human('hero'); gl.bindBuffer(gl.ARRAY_BUFFER, buffers[0]); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffers[1]);
-        let off = 0; sizes.forEach(([, size], i) => { gl.vertexAttribPointer(i, size, gl.FLOAT, false, 64, off); off += size * 4; });
+        const bind = b => { gl.bindBuffer(gl.ARRAY_BUFFER, b[0]); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, b[1]); let off = 0; sizes.forEach(([, size], i) => { gl.vertexAttribPointer(i, size, gl.FLOAT, false, 64, off); off += size * 4; }); };
+        human('hero'); bind(buffers); const look = heroLook(), knit = { Gold: [0.62, 0.40, 0.05, 1], Black: [0.008, 0.008, 0.010, 1] }[cfg.sleeves.split(' ')[0]] || [1, 1, 1, 1], ankle = inked() ? [0.006, 0.006, 0.006, 1] : [...rgb(skinTone()).map(v => v ** 2.2), 1]; for (const [k, at] of looks) gl.uniform4fv(at, look[k]);
+        gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, maskTex); if (hero.masked) { hero.masked = false; gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, mask); gl.generateMipmap(gl.TEXTURE_2D); }
         gl.uniform4fv(bones, hero.bones); const solid = !gl.isEnabled(gl.BLEND);
         for (const p of parts) {
+          if (!heroShows(p.name)) continue; if (p.own) bind(p.own);
           gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, p.art); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, p.bumps); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, p.shine);
-          gl.uniform4fv(color, p.color); gl.uniform4fv(how, [p.rough, p.kind, p.bumpy ? 1 : 0, p.blend ? 1 : 0]);
+          gl.uniform4fv(color, p.name === 'Body_Sock' && (bareAnkles() || look.more[3] < -0.5) ? (look.more[3] < -0.5 ? knit : ankle) : p.color); gl.uniform4fv(how, [p.rough, p.name === 'Body_Eye' ? 3 : p.name === 'Body_Sock' ? 4 : p.kind, p.bumpy ? 1 : 0, p.blend ? 1 : 0]);
           if (p.blend && solid) { gl.enable(gl.BLEND); gl.depthMask(false); }
           gl.drawElements(gl.TRIANGLES, p.count, gl.UNSIGNED_SHORT, p.from);
-          if (p.blend && solid) { gl.disable(gl.BLEND); gl.depthMask(true); }
+          if (p.blend && solid) { gl.disable(gl.BLEND); gl.depthMask(true); } if (p.own) bind(buffers);
         }
         gl.activeTexture(gl.TEXTURE0); human(false);
       };
@@ -4596,7 +4733,7 @@ function drawBody() {
     line('#ffd24a', 4, [f * 4, -8], [f * 6, -14], [f * 4, -19], [f * 8, -21]);         // cobra
     circle(f * 4, -8, 2.2, '#2a8fd6');
   } else {
-    ctx.fillStyle = '#17100c'; const big = cfg.hair === 'Big Afro' && !COVERS.includes(cfg.hat) ? 9 : 0; ctx.beginPath(); ctx.ellipse(0, -4, 14.5 + big, 14 + big, 0, Math.PI, Math.PI * 2); ctx.fill();   // short hair
+    ctx.fillStyle = '#17100c'; const big = COVERS.includes(cfg.hat) ? 0 : cfg.hair === 'Big Afro' ? 9 : cfg.hair === 'Curly Afro' ? 6 : 0; ctx.beginPath(); ctx.ellipse(0, -4, 14.5 + big, 14 + big, 0, Math.PI, Math.PI * 2); ctx.fill();   // short hair
     if (/Long|Dreads/.test(cfg.hair)) for (const e of [-1, 1]) line('#17100c', 5, [e * 13, -5], [e * 15, cfg.hair.startsWith('Long') ? 24 : 9]);
     if (COVERS.includes(cfg.hat)) { ctx.fillStyle = HAT_COLORS[cfg.hat]; ctx.beginPath(); ctx.ellipse(0, -5, 15.5, 14.5, 0, Math.PI, Math.PI * 2); ctx.fill(); }
     if (cfg.hat !== 'None') line(HAT_COLORS[cfg.hat], 6, [-13, -6], [13, -6]);
