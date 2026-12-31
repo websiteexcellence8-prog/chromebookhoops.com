@@ -227,8 +227,8 @@ const BODY_TYPES = {
   Solid: { chest: 1.1, waist: 1.09, arms: 1.16, legs: 1.09, cut: 0.5, about: 'Wide and strong, less cut' },
   Burly: { chest: 1.17, waist: 1.17, arms: 1.24, legs: 1.14, cut: 0.3, about: 'The biggest frame' },
 };
-const PLAIN_BODY = BODY_TYPES.Regular;
-const bodyType = () => fitted ? PLAIN_BODY : BODY_TYPES[makerRow().body || build.body] || PLAIN_BODY;      // the creator shows the one you're looking at
+const PLAIN_BODY = BODY_TYPES.Regular, FIT_BODY = { ...PLAIN_BODY, chest: 1.08, waist: 0.92, arms: 0.97, cut: 1 };      // the realistic player: an athlete's V
+const bodyType = () => fitted ? FIT_BODY : BODY_TYPES[makerRow().body || build.body] || PLAIN_BODY;      // the creator shows the one you're looking at
 const TAKEOVERS = {
   Sharpshooter: { color: '#3ddc74', needs: 'shooting', ok: () => share('three') >= 25, about: 'Bigger green window on threes' },
   Slasher: { color: '#ff4d5e', needs: 'finishing', ok: () => share('dunk') >= 25, about: 'Faster, and dunks from further out' },
@@ -1981,8 +1981,8 @@ function holdBall() {
       if (p.crossing) p.hand *= -1;
       p.bounce = n; p.crossing = d.cross > 0 && n % d.cross === 0 && Math.hypot(p.vx, p.vz) < 60 && !p.move;
     }
-    const hand = dribbleHand(), still = 1 - Math.min(1, Math.hypot(p.vx, p.vz) / 120), mine = heroOn(), wide = side ? 9 : mine ? 25 + Math.max(0, d.st.apart - 20) * 0.3 * still : 25 + room + Math.max(0, d.st.apart - 15) * 0.9 * still, ahead = (side ? 29 : mine ? 17 + d.st.lean * 10 * still : 15 + d.st.lean * 16 * still) + room;
-    const run = Math.min(1, Math.hypot(p.vx, p.vz) / 250) * (mine ? 12 + live.fast * 9 : 12);                                    // running pushes it out ahead
+    const hand = dribbleHand(), still = 1 - Math.min(1, Math.hypot(p.vx, p.vz) / 120), mine = heroOn(), wide = side ? 9 : mine ? 27 - live.fast * 5 + Math.max(0, d.st.apart - 20) * 0.3 * still : 25 + room + Math.max(0, d.st.apart - 15) * 0.9 * still, ahead = (side ? 29 : mine ? 17 + d.st.lean * 10 * still : 15 + d.st.lean * 16 * still) + room;
+    const run = Math.min(1, Math.hypot(p.vx, p.vz) / 250) * (mine ? 10 + live.fast * (7 + 15 * Math.abs(Math.sin(p.beat))) : 12);      // pushed out in front, then he runs onto it                                    // running pushes it out ahead
     if (p.move) put(...moveBall(p.move));
     else put(ahead + run + (p.crossing ? Math.sin(u * Math.PI) * 6 : 0), BALL_R + d.high * Math.abs(Math.cos(p.beat)), hand * wide * (p.crossing ? Math.cos(u * Math.PI) : 1));
     if (!p.move && p.hang > 0) {                   // the ball rides the hand out wide before the next dribble
@@ -2000,14 +2000,18 @@ function step(dt) {
   const p = player, keys = who === 2 ? foe.brain.keys : quiet ? demo.keys : window_keys;
   stepClip(dt); stepFlow(dt);
   if (!p.charging) p.sinceMove = p.move || p.step ? 0 : p.sinceMove + dt;
-  if (!p.move && !(p.hang > 0.25)) p.beat += dt * (dribbling().rate + (Math.PI / MY_DRIBBLE.time - dribbling().rate) * p.clip);
+  if (!p.move && !(p.hang > 0.25)) {
+    let rate = dribbling().rate + (Math.PI / MY_DRIBBLE.time - dribbling().rate) * p.clip; const speed = Math.hypot(p.vx, p.vz);
+    if (heroOn() && speed > 120) { const with2 = Math.PI * 3.05 * speed / (speed + 235), off = p.run / 2 + Math.PI / 4 + (dribbleHand() < 0 ? Math.PI / 2 : 0) - p.beat, miss = off - Math.PI * Math.round(off / Math.PI), k = clamp((speed - 120) / 100, 0, 1); rate += (Math.max(2, with2 + miss * 7) - rate) * k; }      // on the run: one bounce every two steps, in time with his feet
+    p.beat += dt * rate;
+  }
   p.moveWait = Math.max(0, p.moveWait - dt);
   if (p.dunk) { stepDunk(dt); if (is3()) moveCamera(dt); return settle(dt); }
   // steering is relative to the camera: up is always "away from me"
   const phi = camera() === 'Side' ? 0 : cam ? cam.phi : Math.PI / 2, side = camera() === 'Side';
   let [mx, mz, hard] = steer();
   const moving = hard > 0.05;
-  let pace = runSpeed() * (p.sinceMove < 0.6 ? 1 + 0.05 * badge('Lightning Launch') : 1) * (p.charging ? 0.55 : sprinting() ? 1.28 : 1) * (p.stun > 0 ? 0.25 : 1);
+  let pace = runSpeed() * (p.sinceMove < 0.6 ? 1 + 0.05 * badge('Lightning Launch') : 1) * (p.charging ? 0.5 : sprinting() ? 1.85 : 1.25) * (p.stun > 0 ? 0.25 : 1);
   p.stun = Math.max(0, p.stun - dt); p.stealWait = Math.max(0, p.stealWait - dt); p.reach = Math.max(0, p.reach - dt);
   if (p.sinceMove > 0.3 && p.sinceMove < 0.6 && moving && sprinting() && ball.held) grindUp('Lightning Launch');
   const flexAge = landing === 'guns out' && p.emote > 0 ? EMOTE_TIME - p.emote : 0;
@@ -2018,7 +2022,7 @@ function step(dt) {
   if (!moving && flexAge > TURN_START + TURN_TIME && p.y >= FLOOR) {      // ...and walk off
     pace = 60; mx = side ? p.face : Math.sin(p.aim); mz = side ? 0 : Math.cos(p.aim);
   }
-  const grip = Math.min(1, dt * (8 + build.agility * 0.08));       // agility: how fast he starts, stops and turns
+  const grip = Math.min(1, dt * (9 + build.agility * 0.09));       // agility: how fast he starts, stops and turns
   p.vx += (mx * pace - p.vx) * grip; p.vz += (mz * pace - p.vz) * grip;
   p.step = Math.max(0, p.step - dt);
   p.stepWait = Math.max(0, p.stepWait - dt);
@@ -2032,7 +2036,7 @@ function step(dt) {
   p.x = clamp(p.x + p.vx * dt, is3() ? COURT.left + 20 : 30, W - 40); p.z = clamp(p.z + p.vz * dt, -COURT.half + 12, COURT.half - 12);
   if (moving && !p.step && !p.move && !(p.hang > 0.3) && !p.charging && !p.armsUp && !p.emote) { p.aim = heading(mx, mz); if (Math.abs(mx) > 0.05) p.face = Math.sign(mx); }
   if (guarding() && !p.dunk && p.y >= FLOOR && !(sprinting() && moving)) { const o = other(), ox = o.x - p.x, oz = o.z - p.z; if (Math.hypot(ox, oz) < 330) { p.aim = heading(ox, oz); p.face = Math.sign(ox) || 1; } }      // slide with him
-  p.run += Math.hypot(p.vx, p.vz) * dt * (heroOn() ? 0.041 - 0.012 * live.fast : 0.045);
+  p.run += Math.hypot(p.vx, p.vz) * dt * (heroOn() ? 6.28319 * 3.05 / (Math.hypot(p.vx, p.vz) + 235) : 0.045);      // longer strides the faster he goes, not just quicker ones
   if (!(p.move && p.move.spin) && !(p.step && p.stepKind.spin)) p.yaw += Math.atan2(Math.sin(p.aim - p.yaw), Math.cos(p.aim - p.yaw)) * Math.min(1, dt * 13);     // shortest way around
   if (is3()) moveCamera(dt);
 
@@ -3125,7 +3129,7 @@ function bodySizes() {                              // the sizes of this build
   const shape = h => (type.waist + (type.chest - type.waist) * gently((h - 8) / 24)) * (1 - trim * belt(h)), neck = h => gently((h - 43) / 6);
   const sizes = (s, h) => { const n = neck(h), a = wide * shape(h) * (1 - n) + thick * (0.6 + type.arms * 0.4) * n, b = deep * (0.35 + shape(h) * 0.65) * (1 - n) + thick * (0.6 + type.arms * 0.4) * n; s[0] *= a; s[1] *= a; s[2] *= b; s[3] *= b; };
   const grow = k => s => { for (let i = 0; i < 4; i++) s[i] *= k; };
-  return { type, wide, thick, long, deep, arms, legs, shape, sizes, up: UPPER * long, fore: FORE * long, S: fitted ? 14.7 : 16.6 * wide * (0.25 + type.chest * 0.75), hipR: fitted ? 8 : HIP_R * wide, cut: type.cut,
+  return { type, wide, thick, long, deep, arms, legs, shape, sizes, up: UPPER * long, fore: FORE * long, S: fitted ? 17.3 : 16.6 * wide * (0.25 + type.chest * 0.75), hipR: fitted ? 8 : HIP_R * wide, cut: type.cut,
     torso: column(TORSO, -14, 64, sizes), arm: column(ARM, 0, 60, grow(arms)), leg: column(LEG, 0, 74, grow(legs)) };
 }
 function fields(F) {                             // distance to the bare body; r is always the outward side
@@ -3328,11 +3332,12 @@ function sculpt(cell, only = 99) {               // only: how many new pieces to
     if (loose) hang(arm, 9, 0.055, 1.3); else hang(arm, 6, 0.05, 1.2);
     const cuff = loose ? 49.5 : sleeveEnd - 1.1, tight = d => loose ? gently((d - 46) / 5) * 2.1 : 0, hem = sleeve ? -7 : 2;
     const cloth = (f, h, r) => {
-      let d = slice(body, h, r, f - B.mid(h), 6) + (loose ? gently((-3 - h) / 3) * 1.1 : 0) - (sleeve ? gently((12 - h) / 8) * 1.0 : 0); const x = r / wide;
+      const puffy = fitted && sleeve ? 1.3 * gently((r - S + 5) / 5) * gently((h - 26) / 8) : 0;      // sleeves sit on the shoulder instead of puffing up
+      let d = puffy + slice(body, h, r, f - B.mid(h), 6) + (loose ? gently((-3 - h) / 3) * 1.1 : 0) - (sleeve ? gently((12 - h) / 8) * 1.0 : 0); const x = r / wide;
       if (h > 16) { d = melt(d, rod(f, h, r, [-2.4, 51, 3], [-1, 43.6, S - 2.5], 3.7 * thick + room * 0.6, 3 * thick + room), 6); d = melt(d, egg(f - 5 * deep, h - 33.5, x - 4.6, 5 * deep * (F.type.chest * 0.6 + 0.4) + room, 8.5, 10.4), 5); d = melt(d, egg(f + 5.2 * deep, h - 33, x - 8.6, 4.8 * deep * (F.type.chest * 0.6 + 0.4) + room, 10, 6.6), 4.5); }
       if (h < 6) d = melt(d, egg(f + 4.1 * deep, h + 6.5, x - 5.8, 6.1 * deep + 2, 9.4, 7.6), 3.5);
       if (sleeve && h < 16) d = melt(d, B.legD(f, h, r) - 3 + Math.max(0, h - 1) * 0.5, 5);
-      const [ad, ax] = B.armAt(h, r); d = melt(d, slice(arm, ad, ax, f, 6.4 * arms + 1.2) + tight(ad), h > 33 ? 6 : 4);
+      const [ad, ax] = B.armAt(h, r); d = melt(d, slice(arm, ad, ax, f, 6.4 * arms + 1.2) + tight(ad) + puffy, h > 33 ? fitted ? 3.5 : 6 : 4);
       if (d > 2.5) return d;
       if (fitted) d += Math.max(0, h - 48.5) * 1.6;      // collars lie flat on his shoulders
       const low = gently((26 - h) / 20), pit = Math.exp(-(((r - S + 1) / 6) ** 2) - ((h - 32) / 8) ** 2), elbow = ad > 8 ? Math.exp(-(((ad - 29) / 9) ** 2)) + (loose ? Math.exp(-(((ad - 45) / 5) ** 2)) : 0) : 0;
@@ -3703,7 +3708,7 @@ const refit = (a0, b0, a, b) => times(axes(a, b), flipped(axes(a0, b0)));      /
 const swingTo = (a, b) => { const x = V.cross(a, b), s = Math.hypot(...x); return s < 1e-6 ? [1, 0, 0, 0, 1, 0, 0, 0, 1] : about(V.mul(x, 1 / s), Math.atan2(s, V.dot(a, b))); };
 const twistOf = (from, to, u) => { const side = V.unit(V.cross(u, Math.abs(u[0]) < 0.7 ? [1, 0, 0] : [0, 0, 1])), p = turned(from, turned(flipped(to), side)), flat = V.sub(p, V.mul(u, V.dot(p, u))); return -Math.atan2(V.dot(V.cross(side, flat), u), V.dot(side, flat)); };
 // ---- Dressing him. The game's clothes, hats and hair are built the way they always were, just cut to his size and hung on his bones
-const HERO_HEAD = 0.8, HERO_EYES = [4.9, 143.84, 0];      // the game's head units on his head: how big one is, and where the middle sits
+const HERO_HEAD = 0.744, HERO_EYES = [4.662, 142.94, 0];      // the game's head units on his head: how big one is, and where the middle sits
 const headSpot = (f, h, r) => [HERO_EYES[0] + f * HERO_HEAD, HERO_EYES[1] + h * HERO_HEAD, r * HERO_HEAD];
 const longer = (m, u, from, k, to) => { const s = [0, 1, 2].flatMap(i => [0, 1, 2].map(j => (i === j ? 1 : 0) + (k - 1) * u[i] * u[j])); return pin(times(m.slice(0, 9), s), k > 1 ? V.add(from, V.mul(u, THIGH)) : from, to); };      // stretch cloth along a leg
 hero.on = (name, p) => { const i = hero.at[name]; return V.add(hero.pos[i], turned(hero.turn[i], V.sub(p, hero.rest[i]))); };      // a spot on him, wherever that bone is now
@@ -3794,7 +3799,7 @@ function heroLook() {                            // every choice his skin and fa
   return {
     tint: [...t.map((v, i) => v > t0[i] ? (v / t0[i]) ** 0.6 : v / t0[i]), inked() ? 4 : halfInk() ? 3 : oneArm() ? 2 : artInk() ? 1 : 0], plain: [...hero.plain, cfg.shirt === 'None' ? 1 : 0, 0], tone: [...t, cfg.tattoos === 'Spread of Darkness' ? 1 : 0],
     shape: [{ Medium: 0, Wide: 0.24, Narrow: -0.2 }[cfg.nose], { Medium: 0, Full: 1, Thin: -0.8 }[cfg.lips], { Medium: 0, High: 1, Full: 2, Lean: 3 }[cfg.cheeks], { Medium: 0, Strong: 0.08, Slim: -0.08 }[cfg.jaw]],
-    more: [({ 'Extra Wide': 1.12, Wide: 1.06, Medium: 1, Slim: 0.95 })[cfg.head], { Medium: 0, Round: 0.2, Narrow: -0.22 }[cfg.eyeshape], ends ? 123.4 - (ends - 4) * 0.765 : cfg.shirt === 'White City Jersey' ? 999 : 998, cfg.pants === 'Godz Pants' ? 34 : PANTS[cfg.pants].long ? 1 : cfg.sleeves.endsWith('(Both)') ? -1 : cfg.sleeves.endsWith('(One)') ? -2 : 0],      // head width, lids, skin above this is under a sleeve, legs under long pants
+    more: [({ 'Extra Wide': 1.12, Wide: 1.06, Medium: 1, Slim: 0.95 })[cfg.head], { Medium: 0, Round: 0.2, Narrow: -0.22 }[cfg.eyeshape], ends ? 124.7 - (ends - 4) * 0.765 : cfg.shirt === 'White City Jersey' ? 999 : 998, cfg.pants === 'Godz Pants' ? 34 : PANTS[cfg.pants].long ? 1 : cfg.sleeves.endsWith('(Both)') ? -1 : cfg.sleeves.endsWith('(One)') ? -2 : 0],      // head width, lids, skin above this is under a sleeve, legs under long pants
     iris: iris ? [...lin(iris), 1] : [0, 0, 0, 0] };
 }
 const FINGERS = ['Index', 'Middle', 'Ring', 'Pinky'];
@@ -3810,7 +3815,7 @@ const GROOVE = { Basic: 'rock', 'My Dribble': 'rock', 'Ja Morant': 'quick', Quic
 // One stride: [when, forward, off the floor, toe down]. Push off, heel up behind, knee through, reach, land, pull back
 const STRIDE = [[0, -28, 1, 0.55], [0.11, -32, 16, 1.15], [0.26, -14, 25, 0.85], [0.4, 12, 18, 0.2], [0.5, 25, 6, -0.15], [0.58, 21, 0, 0], [0.73, 3, 0, 0], [0.87, -13, 0, 0.1], [1, -28, 1, 0.55]];
 // Flat out: heel to the seat, knee up high, a long reach, and a moment with both feet off the floor
-const SPRINT = [[0, -37, 3, 0.8], [0.1, -41, 21, 1.35], [0.24, -23, 39, 1.25], [0.38, 9, 35, 0.55], [0.5, 31, 22, 0.05], [0.6, 34, 7, -0.2], [0.67, 23, 0, -0.05], [0.8, 0, 0, 0], [0.9, -18, 0, 0.18], [1, -37, 3, 0.8]];
+const SPRINT = [[0, -39, 4, 0.85], [0.1, -43, 23, 1.4], [0.23, -25, 42, 1.3], [0.37, 8, 39, 0.65], [0.5, 33, 26, 0.1], [0.62, 37, 8, -0.2], [0.7, 25, 0, -0.05], [0.82, 1, 0, 0], [0.91, -19, 0, 0.2], [1, -39, 4, 0.85]];
 function along(keys, t) {                        // a smooth line through the keys
   let i = 1; while (i < keys.length - 1 && t > keys[i][0]) i++; const a = keys[i - 1], b = keys[i], n = keys.length - 1, before = i > 1 ? keys[i - 2] : [keys[n - 1][0] - 1, ...keys[n - 1].slice(1)], after = i < n ? keys[i + 1] : [keys[1][0] + 1, ...keys[1].slice(1)], gap = b[0] - a[0], u = clamp((t - a[0]) / gap, 0, 1);
   return a.slice(1).map((v, k) => { const w = b[k + 1], m0 = (w - before[k + 1]) / (b[0] - before[0]) * gap, m1 = (after[k + 1] - v) / (after[0] - a[0]) * gap; return (2 * u ** 3 - 3 * u * u + 1) * v + (u ** 3 - 2 * u * u + u) * m0 + (3 * u * u - 2 * u ** 3) * w + (u ** 3 - u * u) * m1; });
@@ -3833,10 +3838,10 @@ function heroMoves(pose) {
     hip: [(stand[1][0] + stand[-1][0]) * 0.4 - 3, BODY.hip - (3.5 + g.drop * 0.36) - late * (2 + g.bob * 0.7), (stand[1][2] + stand[-1][2]) * 0.4 - air * 0.55 + side],
     lean: 0.12 + g.lean * 0.24 + late * 0.035, roll: -e * (0.015 + down * 0.03) * sure - side * 0.006, twist: live.front * (0.05 + 0.07 * (1 - down)) + side * 0.008, nod: -0.03 + late * 0.02 };
   // ---- run
-  const s = Math.sin(p.run), c = Math.cos(p.run), fast = ease((speed - runSpeed() * 1.02) / (runSpeed() * 0.2)), feet = {}; live.fast += (fast - live.fast) * quick(7); const all = live.fast;
+  const s = Math.sin(p.run), c = Math.cos(p.run), fast = ease((speed - 190) / 230), feet = {}; live.fast += (fast - live.fast) * quick(7); const all = live.fast;
   live.speed = fresh ? speed : live.speed + (speed - live.speed) * quick(4.5); const push = clamp((speed - live.speed) / 150, -1, 1);      // speeding up tips him forward, braking sits him back
   for (const q of [1, -1]) { const u = ((p.run / 6.28319 + (q < 0 ? 0.5 : 0) + 0.25) % 1 + 1) % 1, [f, lift, toe] = V.mix(along(STRIDE, u), along(SPRINT, u), all); feet[q] = [f, Math.max(0, lift), q * (8.5 - all * 2.5), toe]; }
-  const bounce = Math.cos(p.run * 2 + Math.PI - 1), go = { hip: [-3 - all * 2, BODY.hip - 4 + bounce * (2 + all * 2.6), -c * 1.6], lean: 0.15 + all * 0.13 + push * 0.13, roll: p.sway * 0.8 - c * 0.025, twist: -s * (0.17 + all * 0.13), nod: 0.03 + push * 0.04, yaw: s * (0.15 + all * 0.1), tilt: c * (0.05 + all * 0.02) };
+  const bounce = Math.cos(p.run * 2 + Math.PI - 1), go = { hip: [-3 - all * 2, BODY.hip - 4 + bounce * (2 + all * 2.6), -c * 1.6], lean: 0.15 + all * 0.17 + push * 0.13, roll: p.sway * 0.8 - c * 0.025, twist: -s * (0.17 + all * 0.13), nod: 0.03 + push * 0.04, yaw: s * (0.15 + all * 0.1), tilt: c * (0.05 + all * 0.02) };
   body.yaw = 0; body.tilt = -air * 0.012; if (run < 1) body.lean += push * 0.07;
   const blend = (a, b, k) => Array.isArray(a) ? V.mix(a, b, k) : a + (b - a) * k; for (const k in body) body[k] = blend(body[k], go[k], run);
   // ---- crossovers and the rest: same big slides, but on bent knees that track over the toes and with the chest up
@@ -3854,7 +3859,7 @@ function heroMoves(pose) {
     const free = p.move || p.hang > 0 ? V.mix(pose.hands[q], loose, 0.45) : loose; live.grip[q] += ((has ? 1 : 0) - live.grip[q]) * quick(has ? 26 : 9);
     if (busy) { live.hand[q] = pose.hands[q] = !live.hand[q] || fresh ? pose.hands[q] : V.mix(live.hand[q], pose.hands[q], quick(pose.palm === q ? 60 : 24)); live.grip[q] = has ? 1 : 0; } else {
       live.hand[q] = !live.hand[q] || fresh ? free : V.mix(live.hand[q], free, quick(run > 0.5 ? 30 : 10));
-      if (has || live.grip[q] > 0.02) { const top = Math.max(b[1] + 13, p.hang > 0 || p.move ? 56 : dribbling().high + BALL_R - 9); pose.hands[q] = V.mix(live.hand[q], has ? [b[0] - 3, top, b[2] - q * 1.5] : live.hand[q], live.grip[q]); if (has) { live.hand[q] = pose.hands[q]; pose.palm = q; pose.fingers = V.unit(V.mix([0.9, -0.3, 0], [0.72, -0.68, 0], down)); } } else pose.hands[q] = live.hand[q];
+      if (has || live.grip[q] > 0.02) { const top = Math.max(b[1] + 13, p.hang > 0 || p.move ? 56 : dribbling().high + BALL_R - 9); pose.hands[q] = V.mix(live.hand[q], has ? [b[0] - 3 - down * run * (6 + all * 16), top + down * run * all * 5, b[2] - q * 1.5] : live.hand[q], live.grip[q]); if (has) { live.hand[q] = pose.hands[q]; pose.palm = q; pose.fingers = V.unit(V.mix([0.9, -0.3, 0], [0.72, -0.68, 0], down)); } } else pose.hands[q] = live.hand[q];
       pose.fist[q] = has ? 0.1 : 0.3 + run * 0.25;
     }
     pose.elbows[q] = V.mix([-0.85, -0.5, q * 0.34], [-1, -0.25, q * 0.3], run);
@@ -3958,6 +3963,22 @@ function readGlb(bytes) {                        // the parts of a .glb file thi
   const wrap = i => j.samplers[j.textures[i].sampler].wrapS;      // repeats, or stops at its edge
   return { j, list, picture, wrap };
 }
+// The file's proportions, made to fit together: a head a touch smaller, square shoulders set wider, thicker neck and arms. Bones and skin move as one, so nothing stretches
+const WIDER = 2.6;
+function shapeUp(data, parts, index) {
+  const at = hero.at, up = n => { let i = n; while (i >= 0) { if (/Arm$/.test(hero.names[i])) return 1; i = hero.parent[i]; } return 0; }, onArm = hero.names.map((_, i) => up(i)), kind = new Uint8Array(data.length / 16), cloth = new Uint8Array(data.length / 16);
+  for (const p of parts) for (let i = p.from / 2; i < p.from / 2 + p.count; i++) { kind[index[i]] = p.kind === 2 || p.name === 'Body_Eye' || p.name === 'Body_Dark' ? 1 : 0; cloth[index[i]] = /Tank|Trim/.test(p.name) ? 1 : 0; }
+  const move = (p, arm, headOnly) => {
+    const t = headOnly ? 1 : ease((p[1] - 128) / 6), k = 1 - 0.07 * t * (1 - arm), side = Math.abs(p[2]), out = arm + (1 - arm) * clamp(side / 14.7, 0, 1) ** 1.3 * ease((p[1] - 94) / 20) * (1 - t);
+    return [1.5 + (p[0] - 1.5) * k, 131 + (p[1] - 131) * k + 1.3 * (arm + (out - arm) * clamp(side / 14.7, 0, 1)), p[2] * k + Math.sign(p[2]) * WIDER * out];
+  };
+  for (let o = 0, i = 0; o < data.length; o += 16, i++) {
+    let arm = 0; for (let k = 0; k < 4; k++) arm += onArm[data[o + 6 + k]] * data[o + 10 + k]; arm = Math.min(1, arm);
+    const y = data[o + 1], z = Math.abs(data[o + 2]), neck = kind[i] ? 0 : (1 - arm) * ease((y - 128) / 4) * (1 - ease((y - 133) / 4)) * (1 - ease((z - 7) / 4)), thick = cloth[i] ? 0 : arm * 0.6 * ease((y - 84) / 16) * (1 - ease((y - 113) / 6)) + neck * 0.7;
+    const p = move([data[o] + data[o + 3] * thick, y + data[o + 4] * thick, data[o + 2] + data[o + 5] * thick], arm, kind[i]); data[o] = p[0]; data[o + 1] = p[1]; data[o + 2] = p[2];
+  }
+  hero.rest = hero.rest.map((p, i) => move(p, onArm[i], /Braid|Hair|^Head/.test(hero.names[i])));
+}
 async function loadHero(gl, picture, done) {     // the whole file into one buffer on the graphics chip
   const r = await fetch(HERO_FILE); if (!r.ok) throw new Error(HERO_FILE + ' ' + r.status);
   const file = readGlb(await r.arrayBuffer()), { j } = file, above = {}; j.nodes.forEach((n, i) => (n.children || []).forEach(c => { above[c] = i; }));
@@ -3979,6 +4000,7 @@ async function loadHero(gl, picture, done) {     // the whole file into one buff
       art: await get(look.baseColorTexture), bumps: await get(m.normalTexture), shine: await get(look.metallicRoughnessTexture) });
     n += pos.length / 3; q += tris.length;
   }
+  shapeUp(data, parts, index);
   { const p = new Float32Array(points * 3), tris = [], O = HERO_EYES; for (let i = 0; i < points; i++) for (let k = 0; k < 3; k++) p[i * 3 + k] = (data[i * 16 + k] - O[k]) / HERO_HEAD;      // his head in the game's head units, so hats, hair and beards sit right on it
     for (const part of parts) if (part.kind === 1) for (let i = part.from / 2; i < part.from / 2 + part.count; i += 3) if (p[index[i] * 3 + 1] > -13) tris.push(index[i], index[i + 1], index[i + 2]);
     HERO_REACH = makeReach({ p, tris }, 7.75); }
@@ -4008,13 +4030,13 @@ const HERO_VERTEX = `
       void main() {
         vec3 at = vec3(0.0), out3 = vec3(0.0), pos = pos0; rest = pos0;
         if (pos0.y > 132.0 && abs(pos0.z) < 13.0) {      // the face you made: nose, lips, cheeks, jaw, lids, width
-          vec3 q = (pos0 - vec3(4.9, 143.84, 0.0)) / 0.8; float a = abs(q.z), ahead = clamp((q.x - 6.0) / 2.5, 0.0, 1.0);
+          vec3 q = (pos0 - vec3(4.662, 142.94, 0.0)) / 0.744; float a = abs(q.z), ahead = clamp((q.x - 6.0) / 2.5, 0.0, 1.0);
           q.z *= 1.0 + shape.x * hump(q.z, q.y + 2.8, 2.2, 1.7) * clamp((q.x - 10.2) / 1.2, 0.0, 1.0);
           q.y += 0.22 * shape.y * (hump(q.z, q.y + 5.0, 2.4, 0.6) - hump(q.z, q.y + 7.0, 2.4, 0.8)) * ahead; q.x += 0.28 * shape.y * hump(q.z, q.y + 6.0, 2.3, 1.1) * ahead;
           float bone = hump(a - 4.9, q.y + 1.1, 2.0, 1.8), hollow = hump(a - 5.0, q.y + 5.4, 1.9, 2.6); vec2 push = shape.z < 0.5 ? vec2(0.0) : shape.z < 1.5 ? vec2(0.45, -0.2) : shape.z < 2.5 ? vec2(0.1, 0.6) : vec2(0.0, -0.55); float puff = (bone * push.x + hollow * push.y) * clamp((q.x - 2.0) / 3.0, 0.0, 1.0); q.x += puff * 0.6; q.z += sign(q.z) * puff * 0.7;
           q.z *= 1.0 + shape.w * clamp((-3.0 - q.y) / 5.0, 0.0, 1.0) * clamp((13.0 + q.y) / 2.0, 0.0, 1.0) * clamp((q.x + 2.0) / 5.0, 0.0, 1.0);
           if (how.y != 3.0) q.y += more.y * (q.y > 0.0 ? 1.0 : -0.7) * hump(a - 3.4, q.y - (q.y > 0.0 ? 0.8 : -0.7), 1.7, 0.7) * ahead;
-          q.z *= mix(1.0, more.x, smoothstep(-11.0, -6.0, q.y)); pos = q * 0.8 + vec3(4.9, 143.84, 0.0);
+          q.z *= mix(1.0, more.x, smoothstep(-11.0, -6.0, q.y)); pos = q * 0.744 + vec3(4.662, 142.94, 0.0);
         }
         for (int i = 0; i < 4; i++) {
           float k = i == 0 ? weight.x : i == 1 ? weight.y : i == 2 ? weight.z : weight.w; int b = int((i == 0 ? joint.x : i == 1 ? joint.y : i == 2 ? joint.z : joint.w) + 0.5) * 2;
@@ -4036,32 +4058,32 @@ const HERO_FRAGMENT = `
       float speck(vec2 p) { p = fract(p * vec2(0.1031, 0.1137)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.31); } uniform mediump vec3 drop; uniform vec4 color, how;      // how: roughness, kind (1 skin, 2 hair, 3 eyes), has bumps, see-through
       float ggx(float nh, float r) { float a = r * r, d = nh * nh * (a * a - 1.0) + 1.0; return a * a / (3.14159 * d * d); }
       void main() {
-        vec4 ink = texture2D(art, t); float side = abs(rest.z), onArm = step(rest.y > 113.0 ? 11.0 : 14.4, side) * step(60.0, rest.y) * step(rest.y, 136.0);
+        vec4 ink = texture2D(art, t); float side = abs(rest.z), onArm = step(rest.y > 114.0 ? 13.2 : 16.8, side) * step(60.0, rest.y) * step(rest.y, 134.0);
         if (how.y == 0.0 && more.z < 900.0 && rest.y > 79.5 && rest.y < 120.0) discard;      // his shorts stop under a shirt that hangs over them
         bool sock = how.y == 4.0; vec3 dye = sock && more.w < -0.5 && more.w > -1.5 || sock && more.w < -1.5 && rest.z > 0.0 ? color.rgb : sock && more.w < -0.5 ? vec3(1.0) : color.rgb;
         if (how.y == 1.0 && how.z > -0.5) {          // skin that's under clothes isn't there
           if (more.z < 900.0 && rest.y < 134.0 && rest.y > 60.0 && (onArm > 0.5 ? rest.y > more.z : length(vec2(side * 0.9, rest.x - 1.5)) > 8.0 || rest.y < 128.0)) discard;
           if (more.z > 997.0 && more.z < 998.5 && onArm < 0.5 && rest.y > 66.0 && rest.y < 112.0) discard;
-          if (plain.z < 0.5 && more.z > 997.0 && more.z < 998.5 && side < 14.4 && rest.x > 4.0 && rest.y > 108.0 && rest.y < 117.5) discard;      // armpit skin stays behind a tank top
+          if (plain.z < 0.5 && more.z > 997.0 && more.z < 998.5 && side < 16.6 && rest.x > 4.0 && rest.y > 108.0 && rest.y < 117.5) discard;      // armpit skin stays behind a tank top
           if (more.w < -0.5 && rest.y < 57.0 && (more.w > -1.5 || rest.z > 0.0)) discard;
           if (more.w > 0.5 && rest.y < 68.0 && rest.y > more.w && onArm < 0.5) discard;
         }
         if (drop.z > 0.5 && how.w > 0.5 && ink.a < 0.5) discard;
         if (drop.z > 0.5 && drop.z < 1.5) { gl_FragColor = vec4(0.0, 0.0, 0.0, 0.13 + (drop.z - 1.0) * 1.16); return; }
-        float melt = how.y == 1.0 && how.z > -0.5 ? plain.z * smoothstep(15.0, 11.5, side) * smoothstep(129.5, 125.0, rest.y) * smoothstep(100.0, 104.0, rest.y) : 0.0; if (melt > 0.0) ink.rgb = mix(ink.rgb, texture2D(art, plain.xy).rgb, melt);      // fades into the bare chest
+        float melt = how.y == 1.0 && how.z > -0.5 ? plain.z * smoothstep(17.4, 13.6, side) * smoothstep(129.5, 125.0, rest.y) * smoothstep(100.0, 104.0, rest.y) : 0.0; if (melt > 0.0) ink.rgb = mix(ink.rgb, texture2D(art, plain.xy).rgb, melt);      // fades into the bare chest
         vec3 base = pow(ink.rgb, vec3(2.2)) * dye, N = normalize(n); float dry = 0.0;
         if (how.y == 1.0) {
-          vec3 q = (rest - vec3(4.9, 143.84, 0.0)) / 0.8; bool head = q.y > -12.0 && side < 11.0; base *= tint.rgb;
+          vec3 q = (rest - vec3(4.662, 142.94, 0.0)) / 0.744; bool head = q.y > -12.0 && side < 11.0; base *= tint.rgb;
           float jaw = mix(-5.3, -12.2, clamp(q.x / 10.0, 0.0, 1.0)), below = onArm > 0.5 ? 1.0 : 1.0 - smoothstep(jaw - 0.35, jaw + 0.35, q.y);
           if (tint.w > 0.5 && below > 0.0) {           // tattoos, up to the jaw
-            bool right = rest.z > 0.0; float d = (123.4 - rest.y) * 1.305;
-            float axis = rest.y > 102.3 ? mix(20.7, 14.8, (rest.y - 102.3) / 21.1) : mix(23.9, 20.7, clamp((rest.y - 80.6) / 21.7, 0.0, 1.0)), mid = rest.y > 102.3 ? mix(-2.05, 1.8, (rest.y - 102.3) / 21.1) : mix(3.6, -2.05, clamp((rest.y - 80.6) / 21.7, 0.0, 1.0));
-            vec2 arm = vec2(rest.x - mid, side - axis), onChest = vec2((526.0 + 242.0 * (0.5 + 0.5 * clamp(rest.z / 15.5, -1.0, 1.0))) / 1024.0, (626.0 + 382.0 * clamp((rest.y - 77.4) / 53.5, 0.0, 1.0)) / 1024.0);
+            bool right = rest.z > 0.0; float d = (124.7 - rest.y) * 1.305;
+            float axis = rest.y > 103.6 ? mix(23.3, 17.4, (rest.y - 103.6) / 21.1) : mix(26.5, 23.3, clamp((rest.y - 81.9) / 21.7, 0.0, 1.0)), mid = rest.y > 102.3 ? mix(-2.05, 1.8, (rest.y - 102.3) / 21.1) : mix(3.6, -2.05, clamp((rest.y - 80.6) / 21.7, 0.0, 1.0));
+            vec2 arm = vec2(rest.x - mid, side - axis), onChest = vec2((526.0 + 242.0 * (0.5 + 0.5 * clamp(rest.z / 17.0, -1.0, 1.0))) / 1024.0, (626.0 + 382.0 * clamp((rest.y - 77.4) / 53.5, 0.0, 1.0)) / 1024.0);
             vec2 onLimb = vec2((788.0 + 92.0 * (0.5 + 0.5 * arm.x / max(length(arm), 0.01))) / 1024.0, (478.0 + 530.0 * clamp((d + 5.0) / 63.0, 0.0, 1.0)) / 1024.0);
             float up = clamp((rest.y - 126.0) / 14.0, 0.0, 1.0); vec2 onNeck = vec2((788.0 + 92.0 * abs(fract(atan(rest.z, rest.x - 1.0) / 3.14159 * 1.0 + 0.68 + 0.12 * sin(rest.y * 0.45)) * 2.0 - 1.0)) / 1024.0, (478.0 + 530.0 * (tone.w > 0.5 ? 0.25 + up * 0.27 : 0.42 + up * 0.23)) / 1024.0);
             bool one = tint.w > 1.5 && tint.w < 2.5, black = tint.w > 3.5 || (tint.w > 2.5 && right); vec3 inkNeck = texture2D(print, onNeck, -1.0).rgb, drawn = onArm > 0.5 ? texture2D(print, onLimb).rgb : one ? inkNeck : mix(texture2D(print, onChest).rgb, inkNeck, smoothstep(128.5, 130.5, rest.y));
             float much = below * (black ? 1.0 : onArm > 0.5 ? smoothstep(80.0, 84.0, rest.y) : one ? smoothstep(122.0, 126.0, rest.y) : smoothstep(77.0, 79.0, rest.y)); if (one) much *= smoothstep(-0.3, 1.2, -rest.z);
-            if (!black && onArm < 0.5 && tone.w < 0.5) much *= 1.0 - smoothstep(8.6, 10.8, side) * smoothstep(120.0, 124.0, rest.y);      // petals fade out at the shoulder
+            if (!black && onArm < 0.5 && tone.w < 0.5) much *= 1.0 - smoothstep(10.0, 12.8, side) * smoothstep(120.0, 124.0, rest.y);      // petals fade out at the shoulder
             base = mix(base, black ? vec3(0.006) : base * min(pow(drawn, vec3(2.2)) / tone.rgb, vec3(12.0)), much); if (black) dry = 0.2 * much;
           }
           if (head) {                                  // hairline, fade, beard and brows
