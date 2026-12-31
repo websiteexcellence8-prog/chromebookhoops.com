@@ -1,0 +1,66 @@
+// CHROMEBOOK HOOPS: HOW HE FEELS
+// Change a number, save, and refresh the game. Seconds, centimeters, meters and degrees.
+window.FEEL = {
+  stance: {              // standing with the ball
+    drop: 25,            // cm his hips sink. Bigger = lower
+    feet: 2,             // how far apart his feet are, in shoulder widths
+    lean: 40,            // degrees his chest leans forward
+    bounce: 4,           // cm he bobs with each dribble
+    sway: 5,             // cm his weight shifts side to side
+    dribbleHigh: 46,     // cm the ball comes up from the floor
+    dribbleFast: 1.35,   // 1 = the old speed
+  },
+  moves: {               // seconds each move takes, and cm he slides with it
+    'Crossover': { time: 0.45, slide: 45 },
+    'Between the Legs': { time: 0.45, slide: 25 },
+    'Behind the Back': { time: 0.48, slide: 45 },
+    'Hesitation': { time: 0.40, slide: 12 },
+    'Step Back': { time: 0.42, slide: 130 },
+    'Wide Swing': { time: 0.50, slide: 14 },
+    others: { time: 0.50, slide: 80 },
+  },
+  chain: {
+    nextFrom: 0.70,      // the next move can start this far into the current one (0.70 = last 30%)
+    remember: 0.20,      // seconds early you can press the next button
+    blend: 0.10,         // seconds to melt from one pose into the next
+  },
+  swing: {               // the wide swing
+    reach: 88,           // cm the ball goes out to the side
+    height: 46,          // cm off the floor (his knee is about 50)
+    lean: 27,            // degrees he leans that way
+    farLeg: 66,          // cm the straight leg goes out the other way
+  },
+  burst: {
+    distance: 2.7,       // meters
+    time: 0.55,          // seconds, with the short slide at the end. Most of it is done by 0.4
+    push: 2.2,           // bigger = faster off the push, longer slide
+    lower: 9,            // cm lower than his stance
+    lean: 20,            // degrees he leans into it
+    cost: 0.25,          // stamina each burst uses (1 = the whole bar)
+    refill: 0.13,        // stamina that comes back every second
+  },
+  bigs: { slower: 1.15, burst: 0.8 },      // "Burly" players: moves take 15% longer, bursts go 80% as far
+  shot: {
+    release: 0.30,       // seconds from the button to the green spot, out of a move or burst
+    window: 0.35,        // how many seconds after a move the quick shot still counts
+    green: 1.7,          // the quick meter is fast, so its green spot is this much bigger
+    drift: 0.22,         // how much sideways speed he keeps in the air
+    celebrate: 0.35,     // chance he drops to a knee after a make (0 = never)
+    kneelTime: 1.3,
+  },
+  defense: {
+    late: 0.20,          // seconds the defender is behind you
+    low: 23,             // cm he sits down
+    stumble: 0.35,       // chance he trips when you burst the other way
+    stumbleSpeed: 1.3,   // m/s he has to be sliding for that
+    stumbleTime: 0.8,
+  },
+  screen: { hold: 4, wait: 5, speed: 4.4, slow: 0.35, slowTime: 0.6 },      // seconds he holds it, seconds before the next one, his speed, how slow the defender gets and for how long
+  camera: {
+    behind: 6.1, high: 5.0,      // meters
+    zoom: 560,           // bigger = closer
+    lower: 135,          // how far below the middle of the screen he stands
+    follow: 5.5,         // bigger = sticks tighter to him
+  },
+  ring: { size: 47, color: '#dfe8ff', hot: '#ff7a1f', hotAfter: 2 },      // cm, and how many makes in a row light it up
+};
