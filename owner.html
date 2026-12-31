@@ -464,6 +464,7 @@ function arrowMove() {
 }
 const NUMBER_MOVES = { 1: 'Crossover', 2: 'Between the Legs', 3: 'Behind the Back', 4: 'Hesitation', 5: 'In and Out', 6: 'Spin Move', 8: 'Curry Cross', 9: 'Snatch Back', 0: 'Shammgod' };      // 7 is a size-up
 const GAME_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyS', 'KeyA', 'KeyD', 'KeyL', 'KeyC', 'KeyT', 'KeyR', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'Space', 'ShiftLeft', 'ShiftRight', 'Enter', 'Escape'];
+let lastTap = ['', 0];
 addEventListener('keydown', e => {
   if (intro.on && !e.ctrlKey && !e.metaKey && !e.altKey) { skipIntro(); e.preventDefault(); return; }
   if (!intro.on && isTyping() && typeKey(e)) { e.preventDefault(); return; }
@@ -471,6 +472,7 @@ addEventListener('keydown', e => {
   e.preventDefault();
   if (e.repeat && !(state === 'menu' && e.code.startsWith('Arrow'))) return;
   if (skipIntro()) return;
+  if (e.code.startsWith('Arrow') && state === 'play' && !dKey.on) { const t = performance.now(); if (lastTap[0] === e.code && t - lastTap[1] < 280) keys.dash = e.code; else if (!keys[keys.dash]) keys.dash = ''; lastTap = [e.code, t]; }      // tap an arrow twice and hold: sprint
   keys[e.code] = true;
   if (state === 'menu') return menuKey(e.code);
   if (e.code === 'Escape') return leaveGame();
@@ -1202,7 +1204,7 @@ function steer() {                               // where the player is being pu
   const hard = Math.hypot(across, ahead), n = hard > 1 ? 1 / hard : 1, phi = camera() === 'Side' ? 0 : cam ? cam.phi : Math.PI / 2;
   return [(across * Math.cos(phi) + ahead * Math.sin(phi)) * n, (across * Math.sin(phi) - ahead * Math.cos(phi)) * n, Math.min(1, hard)];
 }
-const sprinting = () => who === 2 ? foe.brain.sprint : !quiet && !showing() && (stick.sprint || !!keys.ShiftLeft || !!keys.ShiftRight);
+const sprinting = () => who === 2 ? foe.brain.sprint : !quiet && !showing() && (stick.sprint || !!(keys.dash && keys[keys.dash]) || !!keys.ShiftLeft || !!keys.ShiftRight);
 // Layups: the ball's path like a dunk, then it's let go toward the rim
 const LAYUPS = {
   Layup: { time: 0.46, off: 40, path: [[0, 20, 100, 12], [0.4, 16, 122, 15], [0.75, 14, 158, 11], [1, 18, 182, 7]] },
@@ -1980,7 +1982,7 @@ function holdBall() {
       p.bounce = n; p.crossing = d.cross > 0 && n % d.cross === 0 && Math.hypot(p.vx, p.vz) < 60 && !p.move;
     }
     const hand = dribbleHand(), still = 1 - Math.min(1, Math.hypot(p.vx, p.vz) / 120), mine = heroOn(), wide = side ? 9 : mine ? 25 + Math.max(0, d.st.apart - 20) * 0.3 * still : 25 + room + Math.max(0, d.st.apart - 15) * 0.9 * still, ahead = (side ? 29 : mine ? 17 + d.st.lean * 10 * still : 15 + d.st.lean * 16 * still) + room;
-    const run = Math.min(1, Math.hypot(p.vx, p.vz) / 250) * 12;                                    // running pushes it out ahead
+    const run = Math.min(1, Math.hypot(p.vx, p.vz) / 250) * (mine ? 12 + live.fast * 9 : 12);                                    // running pushes it out ahead
     if (p.move) put(...moveBall(p.move));
     else put(ahead + run + (p.crossing ? Math.sin(u * Math.PI) * 6 : 0), BALL_R + d.high * Math.abs(Math.cos(p.beat)), hand * wide * (p.crossing ? Math.cos(u * Math.PI) : 1));
     if (!p.move && p.hang > 0) {                   // the ball rides the hand out wide before the next dribble
@@ -2030,7 +2032,7 @@ function step(dt) {
   p.x = clamp(p.x + p.vx * dt, is3() ? COURT.left + 20 : 30, W - 40); p.z = clamp(p.z + p.vz * dt, -COURT.half + 12, COURT.half - 12);
   if (moving && !p.step && !p.move && !(p.hang > 0.3) && !p.charging && !p.armsUp && !p.emote) { p.aim = heading(mx, mz); if (Math.abs(mx) > 0.05) p.face = Math.sign(mx); }
   if (guarding() && !p.dunk && p.y >= FLOOR && !(sprinting() && moving)) { const o = other(), ox = o.x - p.x, oz = o.z - p.z; if (Math.hypot(ox, oz) < 330) { p.aim = heading(ox, oz); p.face = Math.sign(ox) || 1; } }      // slide with him
-  p.run += Math.hypot(p.vx, p.vz) * dt * 0.045;
+  p.run += Math.hypot(p.vx, p.vz) * dt * (heroOn() ? 0.041 - 0.012 * live.fast : 0.045);
   if (!(p.move && p.move.spin) && !(p.step && p.stepKind.spin)) p.yaw += Math.atan2(Math.sin(p.aim - p.yaw), Math.cos(p.aim - p.yaw)) * Math.min(1, dt * 13);     // shortest way around
   if (is3()) moveCamera(dt);
 
@@ -3806,7 +3808,9 @@ const FOOTWORK = {
 };
 const GROOVE = { Basic: 'rock', 'My Dribble': 'rock', 'Ja Morant': 'quick', Quick: 'quick', 'Trae Young': 'quick', 'Kyrie Irving': 'sway', 'Derrick Rose': 'sway', Street: 'sway', Giannis: 'calm', 'Zach LaVine': 'calm' };
 // One stride: [when, forward, off the floor, toe down]. Push off, heel up behind, knee through, reach, land, pull back
-const STRIDE = [[0, -27, 1, 0.55], [0.11, -31, 15, 1.15], [0.27, -13, 21, 0.75], [0.41, 13, 15, 0.1], [0.51, 25, 4, -0.18], [0.57, 24, 0, 0], [0.72, 6, 0, 0], [0.88, -14, 0, 0.12], [1, -27, 1, 0.55]];
+const STRIDE = [[0, -28, 1, 0.55], [0.11, -32, 16, 1.15], [0.26, -14, 25, 0.85], [0.4, 12, 18, 0.2], [0.5, 25, 6, -0.15], [0.58, 21, 0, 0], [0.73, 3, 0, 0], [0.87, -13, 0, 0.1], [1, -28, 1, 0.55]];
+// Flat out: heel to the seat, knee up high, a long reach, and a moment with both feet off the floor
+const SPRINT = [[0, -37, 3, 0.8], [0.1, -41, 21, 1.35], [0.24, -23, 39, 1.25], [0.38, 9, 35, 0.55], [0.5, 31, 22, 0.05], [0.6, 34, 7, -0.2], [0.67, 23, 0, -0.05], [0.8, 0, 0, 0], [0.9, -18, 0, 0.18], [1, -37, 3, 0.8]];
 function along(keys, t) {                        // a smooth line through the keys
   let i = 1; while (i < keys.length - 1 && t > keys[i][0]) i++; const a = keys[i - 1], b = keys[i], n = keys.length - 1, before = i > 1 ? keys[i - 2] : [keys[n - 1][0] - 1, ...keys[n - 1].slice(1)], after = i < n ? keys[i + 1] : [keys[1][0] + 1, ...keys[1].slice(1)], gap = b[0] - a[0], u = clamp((t - a[0]) / gap, 0, 1);
   return a.slice(1).map((v, k) => { const w = b[k + 1], m0 = (w - before[k + 1]) / (b[0] - before[0]) * gap, m1 = (after[k + 1] - v) / (after[0] - a[0]) * gap; return (2 * u ** 3 - 3 * u * u + 1) * v + (u ** 3 - 2 * u * u + u) * m0 + (3 * u * u - 2 * u ** 3) * w + (u ** 3 - u * u) * m1; });
@@ -3814,7 +3818,7 @@ function along(keys, t) {                        // a smooth line through the ke
 function footAt(steps, P) {                      // [forward, outward, lift] at this bounce
   let f = 0, o = 0, lift = 0; for (const [a, b, f2, o2] of steps) { if (P >= b) { f = f2; o = o2; } else if (P > a) { const u = (P - a) / (b - a), q = ease(u); lift = Math.sin(u * Math.PI) * 6; f += (f2 - f) * q; o += (o2 - o) * q; break; } else break; } return [f, o, lift];
 }
-const live = { at: 0, front: 1, grip: { 1: 0, '-1': 0 }, hand: {} };
+const live = { at: 0, fast: 0, speed: 0, front: 1, grip: { 1: 0, '-1': 0 }, hand: {} };
 function heroMoves(pose) {
   const p = player, now = performance.now() / 1000, dt = clamp(now - live.at, 0, 0.05), fresh = now - live.at > 0.4, quick = k => fresh ? 1 : 1 - Math.exp(-k * dt), on = p.y >= FLOOR && !p.act && !p.charging && !p.dunk && !(p.emote > 0) && !(p.armsUp > 0) && !pose.prop && pose.windArm === undefined;
   if (!on) return; const speed = Math.hypot(p.vx, p.vz), run = clamp(speed / 130, 0, 1) * (p.step ? 0.35 : 1), w = p.flow && p.flowing > 0.01 ? p.flowing : 0, wide = girth();
@@ -3829,13 +3833,15 @@ function heroMoves(pose) {
     hip: [(stand[1][0] + stand[-1][0]) * 0.4 - 3, BODY.hip - (3.5 + g.drop * 0.36) - late * (2 + g.bob * 0.7), (stand[1][2] + stand[-1][2]) * 0.4 - air * 0.55 + side],
     lean: 0.12 + g.lean * 0.24 + late * 0.035, roll: -e * (0.015 + down * 0.03) * sure - side * 0.006, twist: live.front * (0.05 + 0.07 * (1 - down)) + side * 0.008, nod: -0.03 + late * 0.02 };
   // ---- run
-  const s = Math.sin(p.run), fast = clamp((speed - 130) / 130, 0, 1), rate = ball.held ? 1 : 0.94, feet = {};
-  for (const q of [1, -1]) { const u = ((p.run / 6.28319 + (q < 0 ? 0.5 : 0) + 0.25) % 1 + 1) % 1, [f, lift, toe] = along(STRIDE, u), far = 0.78 + fast * 0.3; feet[q] = [f * far, Math.max(0, lift) * (0.7 + fast * 0.45), q * 8.5, toe]; }
-  const go = { hip: [-2, BODY.hip - 5 * rate - Math.cos(p.run * 2) * 1.8 - fast * 1.5, 0], lean: 0.15 + fast * 0.09, roll: p.sway * 0.8 - s * 0.02, twist: -s * (0.13 + fast * 0.07), nod: 0.02 };
+  const s = Math.sin(p.run), c = Math.cos(p.run), fast = ease((speed - runSpeed() * 1.02) / (runSpeed() * 0.2)), feet = {}; live.fast += (fast - live.fast) * quick(7); const all = live.fast;
+  live.speed = fresh ? speed : live.speed + (speed - live.speed) * quick(4.5); const push = clamp((speed - live.speed) / 150, -1, 1);      // speeding up tips him forward, braking sits him back
+  for (const q of [1, -1]) { const u = ((p.run / 6.28319 + (q < 0 ? 0.5 : 0) + 0.25) % 1 + 1) % 1, [f, lift, toe] = V.mix(along(STRIDE, u), along(SPRINT, u), all); feet[q] = [f, Math.max(0, lift), q * (8.5 - all * 2.5), toe]; }
+  const bounce = Math.cos(p.run * 2 + Math.PI - 1), go = { hip: [-3 - all * 2, BODY.hip - 4 + bounce * (2 + all * 2.6), -c * 1.6], lean: 0.15 + all * 0.13 + push * 0.13, roll: p.sway * 0.8 - c * 0.025, twist: -s * (0.17 + all * 0.13), nod: 0.03 + push * 0.04, yaw: s * (0.15 + all * 0.1), tilt: c * (0.05 + all * 0.02) };
+  body.yaw = 0; body.tilt = -air * 0.012; if (run < 1) body.lean += push * 0.07;
   const blend = (a, b, k) => Array.isArray(a) ? V.mix(a, b, k) : a + (b - a) * k; for (const k in body) body[k] = blend(body[k], go[k], run);
   // ---- crossovers and the rest: same big slides, but on bent knees that track over the toes and with the chest up
-  if (w) { const m = p.flow, act = { hip: [0, BODY.hip - 2 - m[2] * 0.72, 0], lean: 0.07 + m[1] * 0.62, roll: m[0] * 0.85, twist: m[3], nod: m[1] * 0.12 }; for (const k in body) body[k] = blend(body[k], act[k], w); }
-  pose.hip = body.hip; for (const k of ['lean', 'roll', 'twist', 'nod']) pose[k] = body[k];
+  if (w) { const m = p.flow, act = { hip: [0, BODY.hip - 2 - m[2] * 0.72, 0], lean: 0.07 + m[1] * 0.62, roll: m[0] * 0.85, twist: m[3], nod: m[1] * 0.12, yaw: 0, tilt: 0 }; for (const k in body) body[k] = blend(body[k], act[k], w); }
+  pose.hip = body.hip; for (const k of ['lean', 'roll', 'twist', 'nod', 'yaw', 'tilt']) pose[k] = body[k];
   [1, -1].forEach((q, i) => {
     let at = V.mix(stand[q], feet[q].slice(0, 3), run), pitch = feet[q][3] * run + stand[q][1] * 0.05 * (1 - run), turn = q * 0.3 * (1 - run); if (w) { const m = p.flow, k = 4 + i * 3; at = V.mix(at, [m[k], m[k + 1], m[k + 2]], w); pitch = pitch * (1 - w) + m[k + 1] * 0.05 * w; turn = turn * (1 - w) + q * 0.32 * w; }
     pose.feet[q] = { p: at, pitch, turn, knee: [1, 0.1, q * (0.3 - run * 0.2 * (1 - w))] };
@@ -3844,10 +3850,10 @@ function heroMoves(pose) {
   const b = hero.ball || [0, 0, 0], busy = p.move && p.move.arc;
   for (const q of [1, -1]) {
     const has = ball.held && (p.move && p.move.stay || p.hang > 0 ? q === e : Math.abs(b[2]) <= 3 ? q === e : b[2] * q > 3), swing = -s * q;      // against his own leg
-    const loose = V.mix([13 + 5 * (1 - down) + body.lean * 20, 83 - body.lean * 8 - late * 2, q * (24 * wide + 2)], [8 + swing * 17, 91 + Math.max(0, swing) * 17 - Math.max(0, -swing) * 3, q * (20 - Math.max(0, swing) * 6)], run);
+    const loose = V.mix([13 + 5 * (1 - down) + body.lean * 20, 83 - body.lean * 8 - late * 2, q * (24 * wide + 2)], [6 + swing * (19 + all * 5), 92 + Math.max(0, swing) * (17 + all * 9) - Math.max(0, -swing) * 2, q * (21 - Math.max(0, swing) * 9)], run);
     const free = p.move || p.hang > 0 ? V.mix(pose.hands[q], loose, 0.45) : loose; live.grip[q] += ((has ? 1 : 0) - live.grip[q]) * quick(has ? 26 : 9);
     if (busy) { live.hand[q] = pose.hands[q] = !live.hand[q] || fresh ? pose.hands[q] : V.mix(live.hand[q], pose.hands[q], quick(pose.palm === q ? 60 : 24)); live.grip[q] = has ? 1 : 0; } else {
-      live.hand[q] = !live.hand[q] || fresh ? free : V.mix(live.hand[q], free, quick(run > 0.5 ? 22 : 10));
+      live.hand[q] = !live.hand[q] || fresh ? free : V.mix(live.hand[q], free, quick(run > 0.5 ? 30 : 10));
       if (has || live.grip[q] > 0.02) { const top = Math.max(b[1] + 13, p.hang > 0 || p.move ? 56 : dribbling().high + BALL_R - 9); pose.hands[q] = V.mix(live.hand[q], has ? [b[0] - 3, top, b[2] - q * 1.5] : live.hand[q], live.grip[q]); if (has) { live.hand[q] = pose.hands[q]; pose.palm = q; pose.fingers = V.unit(V.mix([0.9, -0.3, 0], [0.72, -0.68, 0], down)); } } else pose.hands[q] = live.hand[q];
       pose.fist[q] = has ? 0.1 : 0.3 + run * 0.25;
     }
@@ -3856,8 +3862,8 @@ function heroMoves(pose) {
 }
 function heroPose(pose) {                        // the game's pose, put on his bones. Only turns are worked out here (plus where the hips are): every joint keeps the file's own spacing, so nothing stretches
   const T = {}, at = hero.at, step = (from, to) => V.sub(hero.rest[at[to]], hero.rest[at[from]]), arm = {};
-  const turnOf = (q, w) => { const c = Math.cos(pose.lean * q), n = Math.sin(pose.lean * q), a = Math.cos((pose.twist || 0) * w), b = Math.sin((pose.twist || 0) * w), e = Math.cos((pose.roll || 0) * q), g = Math.sin((pose.roll || 0) * q); return [a * c, n, -b * c, -a * n * e - b * g, c * e, b * n * e - a * g, b * e - a * n * g, c * g, a * e + b * n * g]; };
-  T.Hips = turnOf(0.45, 0.4); T.Spine = turnOf(0.63, 0.6); T.Spine1 = turnOf(0.82, 0.8); T.Spine2 = turnOf(1, 1);
+  const turnOf = (q, w, own = 0) => { const y = (pose.twist || 0) * w + (pose.yaw || 0) * own, z = (pose.roll || 0) * q + (pose.tilt || 0) * own, c = Math.cos(pose.lean * q), n = Math.sin(pose.lean * q), a = Math.cos(y), b = Math.sin(y), e = Math.cos(z), g = Math.sin(z); return [a * c, n, -b * c, -a * n * e - b * g, c * e, b * n * e - a * g, b * e - a * n * g, c * g, a * e + b * n * g]; };
+  T.Hips = turnOf(0.45, 0.4, 1); T.Spine = turnOf(0.63, 0.6, 0.6); T.Spine1 = turnOf(0.82, 0.8, 0.25); T.Spine2 = turnOf(1, 1);
   const tilt = pose.nod ?? pose.lean, up = m => [m[1], m[4], m[7]], ahead = m => [m[0], m[3], m[6]]; T.Head = [Math.cos(tilt), Math.sin(tilt), 0, -Math.sin(tilt), Math.cos(tilt), 0, 0, 0, 1];
   T.Neck = refit([1, 0, 0], [0, 1, 0], V.add(ahead(T.Spine2), ahead(T.Head)), V.add(up(T.Spine2), up(T.Head)));
   // ---- legs. The hips come down until both shoes can reach the floor
@@ -5544,6 +5550,7 @@ function drawScene() {
     text(`BEST ${best}`, 24, 68, 16, '#ffffffbb', 'left');
   }
   text(is3() ? `Esc: menu    C: camera (${cfg.camera})` : 'Esc: menu', 24, 90, 13, '#ffffff88', 'left');
+  text(sprinting() ? 'SPRINTING' : padName ? `Sprint: hold ${isSony() ? 'R2' : 'RT'}` : 'Sprint: hold Shift, or tap an arrow twice and hold', 24, 110, 13, sprinting() ? '#ffd24a' : '#ffffffbb', 'left');
   if (flash.life > 0) { ctx.globalAlpha = Math.min(1, flash.life * 2); text(`+${flash.rep} REP`, 250, 40, 17, rank().color, 'right'); text(`+${flash.coins} coins`, 250, 62, 14, '#ffd24a', 'right'); ctx.globalAlpha = 1; }
   if (clockOn()) text(String(Math.ceil(timeLeft)), W / 2, 50, 40, timeLeft <= 10 ? '#ff6b6b' : '#fff');
   if (foe.on) {
