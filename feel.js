@@ -23,13 +23,13 @@ window.FEEL = {
     dribbleFast: 1.35,   // 1 = the old speed
   },
   moves: {               // seconds each move takes, and cm he slides with it
-    'Crossover': { time: 0.34, slide: 45 },
-    'Between the Legs': { time: 0.35, slide: 25 },
-    'Behind the Back': { time: 0.37, slide: 45 },
-    'Hesitation': { time: 0.32, slide: 12 },
-    'Step Back': { time: 0.35, slide: 130 },
-    'Wide Swing': { time: 0.40, slide: 14 },
-    others: { time: 0.40, slide: 80 },
+    'Crossover': { time: 0.36, slide: 260 },
+    'Between the Legs': { time: 0.35, slide: 133 },
+    'Behind the Back': { time: 0.38, slide: 228 },
+    'Hesitation': { time: 0.32, slide: 38 },
+    'Step Back': { time: 0.35, slide: 170 },
+    'Wide Swing': { time: 0.40, slide: 60 },
+    others: { time: 0.40, slide: 1 },       // here 1 = as far as the first version of the game
   },
   chain: {
     nextFrom: 0.70,      // the next move can start this far into the current one (0.70 = last 30%)
@@ -48,8 +48,8 @@ window.FEEL = {
     push: 2.2,           // bigger = faster off the push, longer slide
     lower: 5,            // cm lower than his stance
     lean: 20,            // degrees he leans into it
-    cost: 0.25,          // stamina each burst uses (1 = the whole bar)
-    refill: 0.13,        // stamina that comes back every second
+    cost: 0.15,          // stamina each burst uses (1 = the whole bar)
+    refill: 0.25,        // stamina that comes back every second
   },
   bigs: { slower: 1.15, burst: 0.8 },      // "Burly" players: moves take 15% longer, bursts go 80% as far
   shot: {
