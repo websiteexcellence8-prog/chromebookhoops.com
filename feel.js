@@ -7,6 +7,10 @@ window.FEEL = {
     moves: 1,            // how hard he sells a crossover with his shoulders and head
     run: 1,              // lean, shoulders and arms while running
   },
+  arms: {                // his arms in a dribble move
+    moves: 1,            // 0 = they hang still, 1 = they whip, reach and guard
+    speed: 1.5,          // how fast they can go
+  },
   run: {                 // you and the AI both use these, so it stays fair
     jog: 1.5,            // arrows only. Bigger = faster
     sprint: 2.3,         // with Shift, or a double tap
