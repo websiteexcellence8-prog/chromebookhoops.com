@@ -19,7 +19,7 @@
 </head>
 <body>
 <canvas id="game" width="960" height="540" aria-label="Basketball game. Arrow keys move, Space jumps, S shoots, A steps back, D does a dribble move, C changes the camera."></canvas>
-<script src="feel.js?v=2"></script>
+<script src="feel.js?v=3"></script>
 <script src="three.js?v=188"></script>
 <script src="mixamo.js?v=1"></script>
 <script>/* 3D scan of the player model: head, hands, shoes and skin */
@@ -1276,7 +1276,8 @@ function streetMoves(pose, dt, fresh) {          // fills in the pose; the bones
     }
     const [f, r] = toBody(...ft.p), lift = ft.lift + want.lift[i], turn = Math.atan2(Math.sin(p.yaw - ft.a), Math.cos(p.yaw - ft.a)), stretch = clamp((far - 40) / 22, 0, 1), old = pose.feet[q];
     const mine = { p: [f, lift, r], pitch: lift * 0.045 + stretch * 0.3 * (ft.u < 0 ? 1 : 0.5), turn: clamp(turn, -1.1, 1.1), knee: V.unit([1, 0.1, q * 0.55]) };
-    pose.feet[q] = run ? { p: V.mix(mine.p, old.p, run), pitch: mix(old.pitch, mine.pitch), turn: mix(old.turn || 0, mine.turn), knee: V.mix(mine.knee, old.knee, run) } : mine;
+    const go = clamp(run / 0.85, 0, 1), far2 = Math.hypot(f - old.p[0], r - old.p[2]), near2 = far2 > 45 ? 45 / far2 : 1; mine.p[0] = old.p[0] + (f - old.p[0]) * near2; mine.p[2] = old.p[2] + (r - old.p[2]) * near2; if (!run) { mine.p[0] = f; mine.p[2] = r; }      // taking off: a planted foot is never left far behind
+    pose.feet[q] = run ? { p: V.mix(mine.p, old.p, go), pitch: old.pitch * go + mine.pitch * (1 - go), turn: (old.turn || 0) * go + mine.turn * (1 - go), knee: V.mix(mine.knee, old.knee, go) } : mine;
   });
   // ---- hands: the one with the ball is on it, the next one is already waiting where it comes up
   const b = hero.ball; let has = 0, meet = null, near = 0, left = 1;
@@ -2200,7 +2201,7 @@ function step(dt) {
   if (!p.charging) p.sinceMove = p.move || p.step ? 0 : p.sinceMove + dt;
   if (!p.move && !(p.hang > 0.25)) {
     let rate = (dribbling().rate + (Math.PI / MY_DRIBBLE.time - dribbling().rate) * p.clip) * (street() ? FEEL.stance.dribbleFast : 1); const speed = Math.hypot(p.vx, p.vz);
-    if (heroOn() && speed > 120) { const with2 = Math.PI * 3.05 * speed / (speed + 235), off = p.run / 2 + Math.PI / 4 + (dribbleHand() < 0 ? Math.PI / 2 : 0) - p.beat, miss = off - Math.PI * Math.round(off / Math.PI), k = clamp((speed - 120) / 100, 0, 1); rate += (Math.max(2, with2 + miss * 7) - rate) * k; }      // on the run: one bounce every two steps, in time with his feet
+    if (heroOn() && speed > 120) { const with2 = Math.PI * 3.05 * FEEL.run.feet * speed / (speed + 235), off = p.run / 2 + Math.PI / 4 + (dribbleHand() < 0 ? Math.PI / 2 : 0) - p.beat, miss = off - Math.PI * Math.round(off / Math.PI), k = clamp((speed - 120) / 100, 0, 1); rate += (Math.max(2, with2 + miss * 7) - rate) * k; }      // on the run: one bounce every two steps, in time with his feet
     p.beat += dt * rate;
   }
   p.moveWait = Math.max(0, p.moveWait - dt);
@@ -2209,7 +2210,7 @@ function step(dt) {
   const phi = camera() === 'Side' ? 0 : cam ? cam.phi : Math.PI / 2, side = camera() === 'Side';
   let [mx, mz, hard] = steer();
   const moving = hard > 0.05;
-  let pace = runSpeed() * (p.sinceMove < 0.6 ? 1 + 0.05 * badge('Lightning Launch') : 1) * (p.charging ? 0.5 : sprinting() ? 1.85 : 1.25) * (p.stun > 0 ? 0.25 : 1);
+  let pace = runSpeed() * (p.sinceMove < 0.6 ? 1 + 0.05 * badge('Lightning Launch') : 1) * (p.charging ? 0.5 : sprinting() ? FEEL.run.sprint : FEEL.run.jog) * (p.stun > 0 ? 0.25 : 1);
   if (p.slow > 0) { p.slow -= dt; pace *= FEEL.screen.slow; }
   p.stun = Math.max(0, p.stun - dt); if (!p.stun) p.trip = 0; p.stealWait = Math.max(0, p.stealWait - dt); p.reach = Math.max(0, p.reach - dt);
   if (p.sinceMove > 0.3 && p.sinceMove < 0.6 && moving && sprinting() && ball.held) grindUp('Lightning Launch');
@@ -2221,7 +2222,7 @@ function step(dt) {
   if (!moving && flexAge > TURN_START + TURN_TIME && p.y >= FLOOR) {      // ...and walk off
     pace = 60; mx = side ? p.face : Math.sin(p.aim); mz = side ? 0 : Math.cos(p.aim);
   }
-  const grip = Math.min(1, dt * (9 + build.agility * 0.09));       // agility: how fast he starts, stops and turns
+  const grip = Math.min(1, dt * (9 + build.agility * 0.09) * FEEL.run.start);       // agility: how fast he starts, stops and turns
   if (p.quick && (p.charging || p.y < FLOOR) && p.drift) { p.vx = p.drift[0]; p.vz = p.drift[1]; } else { p.vx += (mx * pace - p.vx) * grip; p.vz += (mz * pace - p.vz) * grip; }
   if (hard < 0.2) p.usedWay = null; else if (p.usedWay && !p.move && freshWay(mx, mz)) p.usedWay = null;
   p.stamina = Math.min(1, p.stamina + dt * FEEL.burst.refill); p.kneel = moving || ball.held ? 0 : Math.max(0, p.kneel - (p.y < FLOOR || p.armsUp > 0 ? 0 : dt)); if (!p.move) p.wantShot = null;
@@ -2237,7 +2238,7 @@ function step(dt) {
   p.x = clamp(p.x + p.vx * dt, is3() ? COURT.left + 20 : 30, W - 40); p.z = clamp(p.z + p.vz * dt, -COURT.half + 12, COURT.half - 12);
   if (moving && !p.step && !p.move && !(p.hang > 0.3) && !p.charging && !p.armsUp && !p.emote) { p.aim = heading(mx, mz); if (Math.abs(mx) > 0.05) p.face = Math.sign(mx); }
   if (guarding() && !p.dunk && p.y >= FLOOR && !(sprinting() && moving)) { const o = other(), ox = o.x - p.x, oz = o.z - p.z; if (Math.hypot(ox, oz) < 330) { p.aim = heading(ox, oz); p.face = Math.sign(ox) || 1; } }      // slide with him
-  p.run += Math.hypot(p.vx, p.vz) * dt * (heroOn() ? 6.28319 * 3.05 / (Math.hypot(p.vx, p.vz) + 235) : 0.045);      // longer strides the faster he goes, not just quicker ones
+  p.run += Math.hypot(p.vx, p.vz) * dt * (heroOn() ? 6.28319 * 3.05 * FEEL.run.feet / (Math.hypot(p.vx, p.vz) + 235) : 0.045);      // longer strides the faster he goes, not just quicker ones
   if (!(p.move && p.move.spin) && !(p.step && p.stepKind.spin)) p.yaw += Math.atan2(Math.sin(p.aim - p.yaw), Math.cos(p.aim - p.yaw)) * Math.min(1, dt * 13);     // shortest way around
   if (is3()) moveCamera(dt);
 
