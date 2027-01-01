@@ -17,18 +17,18 @@ window.FEEL = {
     dribbleFast: 1.35,   // 1 = the old speed
   },
   moves: {               // seconds each move takes, and cm he slides with it
-    'Crossover': { time: 0.45, slide: 45 },
-    'Between the Legs': { time: 0.45, slide: 25 },
-    'Behind the Back': { time: 0.48, slide: 45 },
-    'Hesitation': { time: 0.40, slide: 12 },
-    'Step Back': { time: 0.42, slide: 130 },
-    'Wide Swing': { time: 0.50, slide: 14 },
-    others: { time: 0.50, slide: 80 },
+    'Crossover': { time: 0.34, slide: 45 },
+    'Between the Legs': { time: 0.35, slide: 25 },
+    'Behind the Back': { time: 0.37, slide: 45 },
+    'Hesitation': { time: 0.32, slide: 12 },
+    'Step Back': { time: 0.35, slide: 130 },
+    'Wide Swing': { time: 0.40, slide: 14 },
+    others: { time: 0.40, slide: 80 },
   },
   chain: {
     nextFrom: 0.70,      // the next move can start this far into the current one (0.70 = last 30%)
-    remember: 0.20,      // seconds early you can press the next button
-    blend: 0.10,         // seconds to melt from one pose into the next
+    remember: 0.40,      // seconds early you can press the next button
+    blend: 0.08,         // seconds to melt from one pose into the next
   },
   swing: {               // the wide swing
     reach: 88,           // cm the ball goes out to the side
@@ -38,7 +38,7 @@ window.FEEL = {
   },
   burst: {
     distance: 2.7,       // meters
-    time: 0.55,          // seconds, with the short slide at the end. Most of it is done by 0.4
+    time: 0.45,          // seconds, with the short slide at the end. Most of it is done by 0.33
     push: 2.2,           // bigger = faster off the push, longer slide
     lower: 5,            // cm lower than his stance
     lean: 20,            // degrees he leans into it
