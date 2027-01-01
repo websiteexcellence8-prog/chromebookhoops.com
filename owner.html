@@ -694,11 +694,15 @@ const MENUS = {
   controls: { title: 'CONTROLLER', back: 'settings', rows: [BACK], get lines() {
     const ps = isSony(), b = (xbox, sony) => ps ? sony : xbox;
     return [
-      ['Left stick', 'Move'], [b('RT', 'R2'), 'Hold to sprint'], [b('X', 'Square'), 'Hold and let go to shoot. Driving: layup, tap twice to euro'],
-      [b('RT + X', 'R2 + Sq'), 'Dunk while driving'], [b('Y', 'Triangle'), `Jump.  ${b('B', 'Circle')}: step back.  ${b('LB', 'L1')}: your equipped dribble move`],
-      ['RS press', 'Takeover, when the meter is full'], ['RS down', 'Hold, then let go to shoot. Flick: step back'], ['RS flick', 'Up: size-up.  Ball side: hesitation, up-ball: in and out'],
-      ['', 'Off side: between legs.  Up-off: crossover.  Down-off: behind back'], ['RS spin', 'Roll the stick around: spin move'],
-      [b('RT + RS', 'R2 + RS'), 'At the rim. Up: two hands, side: one hand, down: your dunk'], [b('View', 'Touchpad'), `Camera.  D-pad: emote, up: call a screen.  ${b('Menu', 'Options')}: main menu`], [b('LT', 'L2'), 'Wide swing. Hold a direction as a move ends to burst that way'],
+      ['Left stick', `Move.  Hold ${b('RT', 'R2')} to sprint`], [b('X', 'Square'), `Hold and let go to shoot.  Driving: layup, twice: euro, with ${b('RT', 'R2')}: dunk.  Defense: steal`],
+      [b('Y', 'Triangle'), `Jump.  ${b('B', 'Circle')}: step back.  ${b('LT', 'L2')}: wide swing, left stick picks the side`],
+      ['RS flick', 'Up: size-up.  Ball side: hesitation.  Up and ball side: in and out'],
+      ['', 'Other side: between legs.  Up and other: crossover.  Down and other: behind back'], ['RS more', 'Roll it around: spin move.  Down: step back.  Down and hold: shoot'],
+      [b('RB + RS', 'R1 + RS'), `Combos.  Left, right, up or down.  Tap ${b('RB', 'R1')} alone: a different one each time`],
+      [b('LB + RS', 'L1 + RS'), `Side: curry cross.  Up: Shammgod.  Down: snatch back.  Tap ${b('LB', 'L1')} alone: equipped move`],
+      ['Burst', 'Hold the left stick as a dribble move ends. Uses stamina'],
+      [b('RT + RS', 'R2 + RS'), 'At the rim.  Up: two hands.  Side: one hand.  Down: your dunk'], ['RS press', 'Takeover, when the meter is full'],
+      ['D-pad', 'Up: call a screen.  Left or right: change your emote'], [b('View', 'Touchpad'), `Camera.  ${b('Menu', 'Options')}: main menu`],
     ];
   } },
   help: { title: 'HELP', back: 'settings', rows: [BACK], lines: [
@@ -1217,7 +1221,7 @@ function stepStreet(dt) {
   if (m.t < m.next) return;
   p.hand = m.to * handSign(); const over = () => { p.move = null; p.moving2 = true; p.beat = 0; p.bounce = 0; p.crossing = false; p.hang = 0; };
   if (p.wantShot) { const tap = p.wantShot === 'tap'; p.wantShot = null; over(); startShot(); if (p.charging) p.autoShoot = tap; return; }
-  if (p.queue.length) { const [name, , soft] = p.queue.shift(); over(); startStreet(name, soft); if (p.comboOn && !p.queue.length) { p.comboOn = false; tripHim(p.move, FEEL.comboAnkles); } return; }
+  if (p.queue.length) { const [name, , soft] = p.queue.shift(); over(); startStreet(name, soft); if (p.comboOn && !p.queue.length) { p.comboOn = false; if (who === 1) coach.comboDone = p.comboWay; tripHim(p.move, FEEL.comboAnkles); } return; }
   p.comboOn = false;
   if (hard > 0.5 && !quiet && !showing() && who === 1 && freshWay(mx, mz) && p.stamina >= FEEL.burst.cost) { over(); const n = Math.hypot(mx, mz); return startStreet('Burst', 1, [mx / n, mz / n]); }
   if (m.t >= 1) { over(); p.moving2 = false; p.moveWait = 0; }
@@ -1490,8 +1494,8 @@ function startCombo(way) {
   const p = player, all = FEEL.combos[way], set = all && (way === 'Alone' ? all[qKey.turn++ % all.length] : all); if (!set) return;
   if (!ball.held || p.y < FLOOR || p.charging || p.step || p.dunk || p.stun > 0 || p.comboOn && p.move && p.queue.length) return;
   const moves = set.moves.filter(([n]) => MOVES[n] || street() && FEEL.moves[n]); p.wantShot = null;
-  if (!street()) { dribbleMove(moves[0][0], false, moves[0][1], true); if (p.move) p.queue = moves.slice(1).map(([n, k]) => [n, false, k]); }
-  else { p.queue = moves.map(([n, k]) => [n, false, k]); p.comboOn = true; if (!p.move) { const [n, , k] = p.queue.shift(); startStreet(n, k); } }
+  if (!street()) { dribbleMove(moves[0][0], false, moves[0][1], true); if (p.move) p.queue = moves.slice(1).map(([n, k]) => [n, false, k]); coach.comboDone = way; }
+  else { p.comboWay = way; p.queue = moves.map(([n, k]) => [n, false, k]); p.comboOn = true; if (!p.move) { const [n, , k] = p.queue.shift(); startStreet(n, k); } }
   say(set.name + '!', '#ffd24a');
 }
 function sizeUp() {                              // a little combo
@@ -1519,6 +1523,15 @@ function rightStick(x, y, dt) {
   if (down && f.t > 0.17) { f.done = true; if (ball.held && !player.dunk && !player.charging) { startShot(); f.shot = player.charging; } }
   else if (!down && f.t > 0.12 && Math.abs(f.sweep) < 0.6) { f.done = true; if (ball.held) flickMove(f.x, f.y, 0, f.hand); }
 }
+// Hold RB for combos or LB for the special moves and flick the right stick. Tap RB: the next combo. Tap LB: your equipped move
+const padMod = { used: false, at: 0, out: false }, LB_MOVES = { Left: 'Curry Cross', Right: 'Curry Cross', Up: 'Shammgod', Down: 'Snatch Back' };
+function modStick(x, y, combo) {
+  const size = Math.hypot(x, y); if (size < 0.35) { padMod.out = flick.on = flick.done = false; return; }
+  if (size < 0.6 || padMod.out) return;
+  padMod.out = padMod.used = flick.on = flick.done = true;      // one flick, one move
+  const way = Math.abs(x) > Math.abs(y) ? (x > 0 ? 'Right' : 'Left') : y > 0 ? 'Down' : 'Up';
+  if (combo) startCombo(way); else dribbleMove(LB_MOVES[way], sprinting(), 1, true);
+}
 function readPad(dt) {
   const g = padNow();
   if (!g) {
@@ -1544,10 +1557,11 @@ function readPad(dt) {
       if (hit(11)) startTakeover();                // right stick pressed in
       if (hit(3)) jump();                          // Y / Triangle
       if (hit(1)) stepBack();                      // B / Circle, same as A on the keyboard
-      if (hit(4)) dribbleMove(undefined, sprinting());      // LB / L1, same as D: the move you equipped
+      if (hit(4) || hit(5)) Object.assign(padMod, { used: false, at: performance.now(), out: flick.on && flick.done });
+      if ((up(4) || up(5)) && !padMod.used && performance.now() - padMod.at < 500) { padMod.used = true; if (up(5)) startCombo('Alone'); else dribbleMove(undefined, sprinting()); }
       if (hit(8) || hit(17)) nextCamera();         // View / Create / touchpad
       if (hit(15) || hit(14)) nextLanding();       // D-pad left and right
-      rightStick(rx, ry, dt);
+      if ((down(4) || down(5)) && ball.held && !flick.shot) modStick(rx, ry, down(5)); else rightStick(rx, ry, dt);
     }
   } else {
     flick.on = flick.shot = false;
@@ -1986,18 +2000,29 @@ const LESSONS = [
   { part: 'dribble', name: 'In and Out', about: ['Fakes a crossover but', 'keeps the same hand.'], at: 45, arrows: 'up ball', key: '5', see: did('In and Out'), demo: () => dribbleMove('In and Out') },
   { part: 'dribble', name: 'Spin Move', about: ['Rolls all the way around', 'to the other side.'], roll: true, arrows: 'up away', key: '6', see: did('Spin Move'), demo: () => dribbleMove('Spin Move') },
   { part: 'dribble', name: 'Size-up', about: ['A small combo in place', 'to set up your next move.'], at: 90, arrows: 'down away', key: '7', need: 1, see: c => c.sized, demo: () => sizeUp() },
-  { part: 'space', name: 'Step Back', about: ['Hops away from the hoop.', 'On the stick, flick it fast.'], at: -90, key: 'A', pad2: ['B', 'Circle'], see: c => c.step, demo: () => stepBack() },
+  { part: 'space', name: 'Step Back', about: ['Hops away from the hoop.', 'On the stick, flick it fast.'], at: -90, key: 'A', pad2: ['B', 'Circle'], see: c => c.step || c.move === 'Step Back', demo: () => stepBack() },
   { part: 'space', name: 'Chain 3 Moves', about: ['Start the next move before', 'the last one ends. Any moves.'], keys: 'Hold D, tap \u2190 \u2192 \u2190', words: 'Flick, flick, flick', need: 1, see: c => c.combo >= 3,
     demo: () => { dribbleMove('Crossover'); player.queue = [['Between the Legs'], ['Behind the Back']]; }, long: 2.4 },
   { part: 'space', name: 'Pull Away', about: ['Hold away from the hoop', 'and do a crossover.'], at: 135, arrows: 'away', key: '1', hold: -1, see: c => c.move === 'Crossover' && c.way < -0.25, demo: () => dribbleMove('Crossover') },
   { part: 'space', name: 'Blow By', about: ['Hold toward the hoop and', 'do a crossover, then keep going.'], at: 135, arrows: 'away', key: '1', hold: 1, see: c => c.move === 'Crossover' && c.way > 0.3, demo: () => dribbleMove('Crossover'), long: 1.3 },
+  { part: 'street', name: 'Wide Swing', about: ['Throws it way out to one side', 'and snaps it back. Arrow = side.'], button: ['LT', 'L2'], lead: 'Left stick picks the side', key: 'W', see: did('Wide Swing'), demo: () => wideSwing() },
+  { part: 'street', name: 'Burst', about: ['Keep an arrow held as a move', 'ends and he explodes that way.'], button: ['Hold left stick'], lead: 'Any move, and as it ends:', keys: 'A move, then hold an arrow', see: did('Burst'), quiet: true,
+    demo: () => { dribbleMove('Crossover'); coach.then = [0.4, () => { const at = toHoop(); startStreet('Burst', 1, [at.x, at.z]); }]; }, long: 1.3 },
+  { part: 'street', name: 'Curry Cross', about: ['A long, low crossover that', 'covers a lot of ground.'], mod: 'L', at: 180, key: '8', words: 'Flick left or right', see: did('Curry Cross'), demo: () => dribbleMove('Curry Cross') },
+  { part: 'street', name: 'Snatch Back', about: ['Yanks the ball back to', 'open up a shot.'], mod: 'L', at: -90, key: '9', see: did('Snatch Back'), demo: () => dribbleMove('Snatch Back') },
+  { part: 'street', name: 'Shammgod', about: ['Pushes it out with one hand,', 'pulls it across with the other.'], mod: 'L', at: 90, key: '0', see: did('Shammgod'), demo: () => dribbleMove('Shammgod') },
+  { part: 'combo', name: 'Shake and Bake', about: ['Crossover, between the legs,', 'big crossover.'], mod: 'R', at: 180, arrows: 'left', cap: 'Q', see: c => c.done === 'Left', demo: () => startCombo('Left'), long: 1.7 },
+  { part: 'combo', name: 'Ankle Tax', about: ['Hesitation, in and out, huge', 'crossover. Best ankle breaker.'], mod: 'R', at: 0, arrows: 'right', cap: 'Q', see: c => c.done === 'Right', demo: () => startCombo('Right'), long: 1.7 },
+  { part: 'combo', name: 'Downhill', about: ['In and out, crossover, then', 'spins toward the hoop.'], mod: 'R', at: 90, arrows: 'up', cap: 'Q', see: c => c.done === 'Up', demo: () => startCombo('Up'), long: 1.7 },
+  { part: 'combo', name: 'Get Back', about: ['Between the legs, behind the', 'back, step back for the shot.'], mod: 'R', at: -90, arrows: 'down', cap: 'Q', see: c => c.done === 'Down', demo: () => startCombo('Down'), long: 1.7 },
+  { part: 'combo', name: 'Mix It Up', about: ['One button, a different combo', 'each time. There are four.'], button: ['RB', 'R1'], lead: 'Tap it by itself', key: 'Q', see: c => c.done === 'Alone', demo: () => startCombo('Alone'), long: 2 },
   { part: 'finish', name: 'Pull-Up Shot', about: ['Shoot right out of a move.', 'Let go in the green.'], keys: 'A move, then hold S', words: 'Any move, then hold it down', at: -90, slow: true, need: 1, see: c => c.shot && c.since < 0.9,
     demo: () => { dribbleMove('Crossover'); coach.then = [0.5, startShot]; }, long: 3 },
   { part: 'finish', name: 'Layup', about: ['Run at the hoop and tap', 'shoot when you get close.'], keys: 'Run in, tap S', button: ['X', 'Square'], hold: 1, near: 540, need: 1, see: c => c.finish && c.finish.lay && !c.finish.euro, demo: () => { coach.then = [0.2, () => attack({ sprint: false })]; }, long: 2 },
   { part: 'finish', name: 'Euro Step', about: ['Start a layup and tap', 'shoot again right away.'], keys: 'Run in, tap S twice', button: ['X, X', 'Square x2'], hold: 1, near: 540, need: 1, see: c => c.finish && c.finish.euro, demo: () => { coach.then = [0.2, () => { attack({ sprint: false }); coach.then = [0.12, shootPressed]; }]; }, long: 2.2 },
   { part: 'finish', name: 'Dunk', about: ['Sprint at the hoop and', 'press shoot near the rim.'], keys: 'Run in, Shift + S', button: ['RT + X', 'R2 + Square'], hold: 1, near: 560, need: 1, see: c => c.finish && !c.finish.lay, demo: () => { coach.then = [0.3, () => attack({ sprint: true })]; }, long: 2.2 },
 ];
-const PARTS = { dribble: 'Dribble moves', space: 'Combos and space', finish: 'Shooting and finishing' };
+const PARTS = { dribble: 'Dribble moves', space: 'Chains and space', street: 'Street moves', combo: 'Full combos', finish: 'Shooting and finishing' };
 const coach = { on: false, list: [], i: 0, done: 0, phase: 'show', t: 0, push: null, then: null, last: null, lastDunk: null, ran: 0, combo: 0, since: 9, hand: 1, was: {}, learned: [] };
 try { const got = JSON.parse(localStorage.getItem('hoops-lessons')); if (Array.isArray(got)) coach.learned = got.filter(n => LESSONS.some(l => l.name === n)); } catch {}
 const teaching = () => mode === 'tutorial' && state === 'play', showing = () => teaching() && coach.phase === 'show', lesson = () => coach.list[coach.i];
@@ -2009,7 +2034,7 @@ function startLesson() { coach.done = 0; coach.ran = 0; watchLesson(); }
 function freshSpot() {                           // back to the start, facing the hoop, ball in the right hand
   const view = cam; reset(); cam = view; flick.shot = false; flick.done = true;
   player.x = lesson().near || 420;
-  Object.assign(coach, { last: null, lastDunk: null, combo: 0, since: 9, was: { charging: false, step: 0 } });
+  Object.assign(coach, { last: null, lastDunk: null, combo: 0, comboDone: null, since: 9, was: { charging: false, step: 0 } });
 }
 function watchLesson() {
   freshSpot(); coach.phase = lesson().demo ? 'show' : 'try'; coach.t = 0; coach.push = null; coach.then = null; coach.asked = false;
@@ -2022,7 +2047,7 @@ function stepCoach(dt) {
   const p = player, l = lesson(), c = coach, hoop = toHoop();
   c.t += dt; c.since += dt; c.ran += Math.hypot(p.vx, p.vz) * dt;
   // what just happened
-  const now = { ran: c.ran, since: c.since };
+  const now = { ran: c.ran, since: c.since }; if (c.comboDone) { now.done = c.comboDone; c.comboDone = null; }
   if (p.move && p.move !== c.last) { c.combo = c.since < 0.35 ? c.combo + 1 : 1; Object.assign(now, { move: p.move.name, way: p.move.x * hoop.x + p.move.z * hoop.z, combo: c.combo, sized: p.move.soft < 1 }); }
   if (p.move) c.since = 0;
   c.last = p.move;
@@ -2045,7 +2070,7 @@ function stepCoach(dt) {
         c.phase = 'good'; c.t = 0; say(['Nice!', 'Got it!', 'Too easy!'][c.i % 3], '#7dffa8');
         if (!c.learned.includes(l.name)) { c.learned.push(l.name); try { localStorage.setItem('hoops-lessons', JSON.stringify(c.learned)); } catch {} }
       } else say('Good! One more', '#7dffa8');
-    } else if (now.move && !now.sized && l.part !== 'finish' && l.name !== 'Chain 3 Moves' && l.name !== 'Move Around')
+    } else if (now.move && !now.sized && l.part !== 'finish' && l.part !== 'combo' && !l.quiet && l.name !== 'Chain 3 Moves' && l.name !== 'Move Around')
       say(now.move !== 'Crossover' || !l.hold ? `That was ${now.move === 'In and Out' ? 'an' : 'a'} ${now.move}` : l.hold < 0 ? 'Hold away from the hoop too' : 'Hold toward the hoop too', '#ffd24a');
     else if (now.finish && l.near) say(now.finish.euro ? 'That was a Euro Step' : now.finish.lay ? 'That was a layup' : 'That was a dunk', '#ffd24a');
     if (!l.near && l.pad !== 'left' && c.phase === 'try' && hoop.far < 290 && ball.held && !p.move && !p.step && !p.charging && !p.dunk && c.since > 0.3) { const t = c.t; freshSpot(); c.t = t; }      // too close to the rim to practice moves
@@ -2085,12 +2110,12 @@ function drawCoach() {
   text('CONTROLLER', x + 16, y + 124, 13, tone, 'left');
   const cy = y + 180;
   if (l.pad === 'left') { const t = performance.now() / 700; drawStick(x + 56, cy, 34, t * 57, 1, { live: false }); text('Left stick', x + 112, cy - 4, 17, '#fff', 'left'); text(`${ps ? 'R2' : 'RT'} to sprint`, x + 112, cy + 18, 14, '#ffffffaa', 'left'); }
-  else if (l.button) { text('Left stick at the hoop, then', x + 16, cy - 22, 16, '#ffffffcc', 'left'); keyCap(l.button[ps ? 1 : 0], x + 16, cy + 14); }
+  else if (l.button) { text(l.lead || 'Left stick at the hoop, then', x + 16, cy - 22, 16, '#ffffffcc', 'left'); keyCap(l.button[ps ? 1 : 0] || l.button[0], x + 16, cy + 14); }
   else {
-    drawStick(x + 56, cy, 34, l.at ?? (Math.floor(performance.now() / 500) % 3 ? 135 : 180), hand, { roll: l.roll, live: true, slow: l.slow });
-    const words = stickWords(l, hand), cut = words.length > 17 ? words.lastIndexOf(' ', 17) : words.length;
-    text('Right stick', x + 112, cy - 24, 13, '#ffffffaa', 'left'); text(words.slice(0, cut), x + 112, cy - 4, 17, '#fff', 'left'); text(words.slice(cut).trim(), x + 112, cy + 15, 17, '#fff', 'left');
-    text(l.pad2 ? `or press ${l.pad2[ps ? 1 : 0]}` : l.hold ? `+ left stick ${l.hold < 0 ? 'back' : 'forward'}` : l.at === undefined && !l.roll || l.at === 90 || l.at === -90 ? '' : `Ball: ${hand > 0 ? 'right' : 'left'} side`, x + 112, cy + 36, 14, l.hold ? tone : '#ffffffaa', 'left');
+    drawStick(x + 56, cy, 34, l.at ?? (Math.floor(performance.now() / 500) % 3 ? 135 : 180), l.mod ? 1 : hand, { roll: l.roll, live: true, slow: l.slow });
+    const words = stickWords(l, l.mod ? 1 : hand), cut = words.length > 17 ? words.lastIndexOf(' ', 17) : words.length;
+    text(l.mod ? `Hold ${l.mod}${ps ? '1' : 'B'}, right stick` : 'Right stick', x + 112, cy - 24, 13, l.mod ? tone : '#ffffffaa', 'left'); text(words.slice(0, cut), x + 112, cy - 4, 17, '#fff', 'left'); text(words.slice(cut).trim(), x + 112, cy + 15, 17, '#fff', 'left');
+    text(l.pad2 ? `or press ${l.pad2[ps ? 1 : 0]}` : l.hold ? `+ left stick ${l.hold < 0 ? 'back' : 'forward'}` : l.mod || l.at === undefined && !l.roll || l.at === 90 || l.at === -90 ? '' : `Ball: ${hand > 0 ? 'right' : 'left'} side`, x + 112, cy + 36, 14, l.hold ? tone : '#ffffffaa', 'left');
   }
   text('KEYBOARD', x + 16, y + 250, 13, tone, 'left');
   if (l.keys) text(l.keys, x + 16, y + 276, 17, '#fff', 'left');
@@ -2099,8 +2124,8 @@ function drawCoach() {
     let at = x + 16; const word = str => { text(str, at, y + 277, 15, '#ffffffcc', 'left'); at += ctx.measureText(str).width + 7; }, cap = str => { at += keyCap(str, at, y + 278) + 7; };
     if (l.hold) { word('Hold'); cap(ARROWS[camera() === 'Side' ? (l.hold < 0 ? 'left' : 'right') : l.hold < 0 ? 'down' : 'up']); word('then'); }
     if (l.hold && camera() === 'Side') cap(l.key);      // side on, that arrow is already being held
-    else { cap('D'); word('+'); arrowsFor(l, hand).forEach(k => cap(ARROWS[k])); }
-    if (!l.hold) word(`or ${l.key}`);
+    else { cap(l.cap || 'D'); word('+'); arrowsFor(l, hand).forEach(k => cap(ARROWS[k])); }
+    if (!l.hold && l.key) word(`or ${l.key}`);
   }
   for (let i = 0; i < need; i++) { ctx.beginPath(); ctx.arc(x + 26 + i * 26, y + 312, 9, 0, 7); ctx.fillStyle = i < c.done ? '#3ddc74' : '#ffffff22'; ctx.fill(); }
   text(c.phase === 'show' ? 'Watch' : c.phase === 'good' ? 'Done' : 'Your turn', x + w - 16, y + 318, 20, c.phase === 'show' ? '#5cc8ff' : c.phase === 'good' ? '#7dffa8' : '#ffd24a', 'right');
@@ -2108,16 +2133,18 @@ function drawCoach() {
   if (c.phase !== 'good' && !(message.life > 0)) text(c.phase === 'show' ? 'WATCH' : 'YOUR TURN', W / 2, 60, 34, c.phase === 'show' ? '#5cc8ff' : '#ffd24a');
 }
 function drawMoveList() {                        // every move at a glance
-  const tone = accent(), x = MENU_BOX.x, rows = LESSONS.filter(l => l.key && !l.hold), cols = [x, 300, 400, 545, 675, 800], y0 = 176;
+  const tone = accent(), x = MENU_BOX.x, rows = LESSONS.filter(l => l.key && !l.hold && l.part !== 'combo'), gap = Math.min(31, 264 / rows.length), ps = isSony(), cols = [x, 300, 400, 545, 675, 800], y0 = 176;
   text('RIGHT STICK', 350, 141, 13, tone); text('KEYBOARD', 640, 141, 13, tone);
   ['Move', 'Ball right', 'Ball left', 'Ball right', 'Ball left', 'Or'].forEach((s, i) => text(s, cols[i], 159, 13, '#ffffffaa', i ? 'center' : 'left'));
   const press = (l, hand) => l.arrows ? `D + ${arrowsFor(l, hand).map(k => ARROWS[k]).join(' ')}` : l.key;
   rows.forEach((l, i) => {
-    const y = y0 + 10 + i * 31; if (i % 2 === 0) { ctx.fillStyle = '#ffffff0d'; ctx.fillRect(x - 10, y - 15, 840, 31); }
-    text(l.name, x, y + 6, 18, '#fff', 'left'); drawStick(cols[1], y, 13, l.at, 1, { roll: l.roll }); drawStick(cols[2], y, 13, l.at, -1, { roll: l.roll });
-    text(press(l, 1), cols[3], y + 6, 18, '#fff'); text(press(l, -1), cols[4], y + 6, 18, '#fff'); text(l.arrows ? l.key : `${l.pad2[isSony() ? 1 : 0]} button`, cols[5], y + 6, 16, '#ffffffaa');
+    const y = y0 + 6 + i * gap; if (i % 2 === 0) { ctx.fillStyle = '#ffffff0d'; ctx.fillRect(x - 10, y - gap / 2, 840, gap); }
+    text(l.name, x, y + 6, 17, '#fff', 'left');
+    if (l.button) text(l.button[ps ? 1 : 0], 350, y + 6, 16, '#fff');
+    else for (const [k, hand] of [[1, 1], [2, -1]]) { if (l.mod) text(`${l.mod}${ps ? '1' : 'B'} +`, cols[k] - 30, y + 5, 13, '#ffffffcc'); drawStick(cols[k], y, Math.min(13, gap * 0.42), l.at, hand, { roll: l.roll }); }
+    text(press(l, 1), cols[3], y + 6, 17, '#fff'); text(press(l, -1), cols[4], y + 6, 17, '#fff'); text(l.arrows ? l.key : l.pad2 ? `${l.pad2[ps ? 1 : 0]} button` : '', cols[5], y + 6, 15, '#ffffffaa');
   });
-  text(`Your equipped move: tap D, or ${isSony() ? 'L1' : 'LB'}`, 530, 482, 16, '#ffffffcc', 'left');
+  text(`Combos: hold Q and tap an arrow, or hold ${ps ? 'R1' : 'RB'} and flick the right stick`, 520, 468, 14, '#ffffffcc', 'left'); text(`Your equipped move: tap D, or ${ps ? 'L1' : 'LB'}`, 520, 488, 14, '#ffffffcc', 'left');
 }
 
 // ---------- Physics ----------
