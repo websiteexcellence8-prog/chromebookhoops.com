@@ -9,7 +9,7 @@ window.FEEL = {
   },
   arms: {                // his arms in a dribble move
     moves: 1,            // 0 = they hang still, 1 = they whip, reach and guard
-    speed: 1.5,          // how fast they can go
+    speed: 1.25,         // how fast they can go
   },
   run: {                 // you and the AI both use these, so it stays fair
     jog: 1.5,            // arrows only. Bigger = faster
@@ -27,13 +27,13 @@ window.FEEL = {
     dribbleFast: 1.35,   // 1 = the old speed
   },
   moves: {               // seconds each move takes, and cm he slides with it
-    'Crossover': { time: 0.36, slide: 260 },
-    'Between the Legs': { time: 0.35, slide: 133 },
-    'Behind the Back': { time: 0.38, slide: 228 },
-    'Hesitation': { time: 0.32, slide: 38 },
-    'Step Back': { time: 0.35, slide: 170 },
-    'Wide Swing': { time: 0.40, slide: 60 },
-    others: { time: 0.40, slide: 1 },       // here 1 = as far as the first version of the game
+    'Crossover': { time: 0.42, slide: 260 },
+    'Between the Legs': { time: 0.41, slide: 133 },
+    'Behind the Back': { time: 0.44, slide: 228 },
+    'Hesitation': { time: 0.38, slide: 38 },
+    'Step Back': { time: 0.39, slide: 170 },
+    'Wide Swing': { time: 0.46, slide: 60 },
+    others: { time: 0.46, slide: 1 },       // here 1 = as far as the first version of the game
   },
   // Combos: hold Q and tap an arrow, or tap Q alone. Each move is [name, how far]. 1 = normal distance, 0.5 = half
   combos: {
@@ -48,7 +48,7 @@ window.FEEL = {
       { name: 'LIGHTS OUT', moves: [['Hang Hesi', 1], ['Shammgod', 1], ['Behind the Back', 1]] },
     ],
   },
-  comboTime: 0.9,        // smaller = faster combos
+  comboTime: 1,          // smaller = faster combos
   comboAnkles: 0.45,     // chance the last move drops a defender who is sliding the wrong way
   chain: {
     nextFrom: 0.70,      // the next move can start this far into the current one (0.70 = last 30%)
