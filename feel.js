@@ -31,6 +31,21 @@ window.FEEL = {
     'Wide Swing': { time: 0.40, slide: 60 },
     others: { time: 0.40, slide: 1 },       // here 1 = as far as the first version of the game
   },
+  // Combos: hold Q and tap an arrow, or tap Q alone. Each move is [name, how far]. 1 = normal distance, 0.5 = half
+  combos: {
+    Left: { name: 'SHAKE AND BAKE', moves: [['Crossover', 0.55], ['Between the Legs', 0.8], ['Crossover', 1.2]] },
+    Right: { name: 'ANKLE TAX', moves: [['Hesitation', 1], ['In and Out', 0.8], ['Crossover', 1.3]] },
+    Up: { name: 'DOWNHILL', moves: [['In and Out', 0.7], ['Crossover', 0.7], ['Spin Move', 1.3]] },
+    Down: { name: 'GET BACK', moves: [['Between the Legs', 0.7], ['Behind the Back', 0.7], ['Step Back', 1]] },
+    Alone: [
+      { name: 'SWITCHBLADE', moves: [['Between the Legs', 0.5], ['Between the Legs', 0.5], ['Behind the Back', 0.8], ['Crossover', 1.2]] },
+      { name: 'TORNADO', moves: [['Behind the Back', 0.6], ['Spin Move', 0.8], ['Crossover', 1.1]] },
+      { name: 'YO-YO', moves: [['Crossover', 0.5], ['Crossover', 0.5], ['Hesitation', 1], ['Snatch Back', 1]] },
+      { name: 'LIGHTS OUT', moves: [['Hang Hesi', 1], ['Shammgod', 1], ['Behind the Back', 1]] },
+    ],
+  },
+  comboTime: 0.9,        // smaller = faster combos
+  comboAnkles: 0.45,     // chance the last move drops a defender who is sliding the wrong way
   chain: {
     nextFrom: 0.70,      // the next move can start this far into the current one (0.70 = last 30%)
     remember: 0.40,      // seconds early you can press the next button
