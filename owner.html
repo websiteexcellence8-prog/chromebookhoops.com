@@ -19,7 +19,7 @@
 </head>
 <body>
 <canvas id="game" width="960" height="540" aria-label="Basketball game. Arrow keys move, Space jumps, S shoots, A steps back, D does a dribble move, C changes the camera."></canvas>
-<script src="feel.js?v=7"></script>
+<script src="feel.js?v=8"></script>
 <script src="three.js?v=188"></script>
 <script src="mixamo.js?v=1"></script>
 <script>/* 3D scan of the player model: head, hands, shoes and skin */
@@ -1165,10 +1165,10 @@ function wideSwing() {                           // W, with left or right held t
 const ballUp = () => Math.max(0, 25 - FEEL.stance.drop) * CM;      // the taller he stands, the higher his hands meet the ball
 function ballWay(m) {
   const S = m.from, d = m.to, HOLD = [40, 48, d * 27], k = 0.8 + 0.2 * Math.min(1, m.soft);
-  if (m.name === 'Crossover') return [[0, 0.2, S, [30, 42, S * 32 * k]], [0.2, 0.64, 0, [30, 41, d * 33 * k], [40, 0, d * 2]], [0.64, 1, d, HOLD]];
-  if (m.name === 'Between the Legs') return [[0, 0.26, S, [24, 42, S * 37]], [0.26, 0.68, 0, [3, 40, d * 37], [3, 0, S * 2]], [0.68, 1, d, HOLD, [30, 44, d * 50]]];
-  if (m.name === 'Behind the Back') return [[0, 0.32, S, [-15, 44, S * 36], [14, 44, S * 53]], [0.32, 0.67, 0, [-8, 41, d * 41], [-27, 0, d * 2]], [0.67, 1, d, HOLD, [16, 44, d * 53]]];
-  if (m.name === 'Hesitation') return [[0, 0.34, 0, [28, 52, S * 32], [34, 0, S * 28]], [0.34, 1, S, HOLD, [26, 74, S * 38]]];
+  if (m.name === 'Crossover') return [[0, 0.24, S, [30, 44, S * 36 * k], [20, 60, S * 58 * k]], [0.24, 0.64, 0, [30, 41, d * 33 * k], [40, 0, d * 2]], [0.64, 1, d, HOLD, [26, 62, d * 56]]];
+  if (m.name === 'Between the Legs') return [[0, 0.26, S, [24, 42, S * 37], [30, 62, S * 52]], [0.26, 0.68, 0, [3, 40, d * 37], [3, 0, S * 2]], [0.68, 1, d, HOLD, [26, 62, d * 56]]];
+  if (m.name === 'Behind the Back') return [[0, 0.32, S, [-15, 44, S * 36], [14, 44, S * 53]], [0.32, 0.67, 0, [-8, 41, d * 41], [-27, 0, d * 2]], [0.67, 1, d, HOLD, [18, 60, d * 58]]];
+  if (m.name === 'Hesitation') return [[0, 0.34, 0, [28, 52, S * 32], [34, 0, S * 28]], [0.34, 1, S, HOLD, [30, 92, S * 42]]];
   if (m.name === 'Step Back') return [[0, 0.16, S, [34, 44, S * 28]], [0.16, 0.62, 0, [30, 44, S * 30], [42, 0, S * 29]], [0.62, 1, S, HOLD]];
   if (m.name === 'Wide Swing') {
     const w = m.swing, out = [12, FEEL.swing.height * CM - ballUp(), w * FEEL.swing.reach * CM], snap = [[0.5, 0.8, 0, [28, 41, -w * 33], [36, 0, w * 14]], [0.8, 1, -w, HOLD]];
@@ -1176,7 +1176,7 @@ function ballWay(m) {
   }
   if (m.burst) { const [f, r] = m.dir, push = [30 + f * 24, 0, S * 32 + r * (r * S > 0 ? 26 : 8)]; return [[0, 0.16, S, [34, 46, S * 32]], [0.16, 0.62, 0, [32 + f * 8, 46, S * 32], push], [0.62, 1, S, HOLD]]; }
   if (m.arc) { const [a, b, c] = m.arc, r = q => q[1] * d; return [[0, 0.24, S, [a[0], 44, clamp(r(a), -44, 44)]], [0.24, 0.66, 0, [c[0], 42, clamp(r(c), -42, 42)], [b[0], 0, r(b)]], [0.66, 1, d, HOLD, b[0] < 10 ? [18, 44, d * 50] : undefined]]; }
-  if (m.inward) return [[0, 0.5, S, [40, 38, S * 6]], [0.5, 1, S, HOLD, [30, 42, S * 46]]];
+  if (m.inward) return [[0, 0.48, S, [42, 42, -S * 4], [30, 66, S * 34]], [0.48, 1, S, HOLD, [30, 50, S * 64]]];
   if (m.spin) return [[0, 0.3, 0, [28, 52, S * 20], [30, 0, S * 26]], [0.3, 0.66, S, [30, 56, d * 4]], [0.66, 1, d, HOLD]];
   return [[0, 0.32, 0, [26, 54, S * 34], [32, 0, S * 30]], [0.32, 1, S, HOLD, [20, 66, S * 42]]];      // hang and half spin
 }
@@ -1264,6 +1264,20 @@ function streetBody(p, m) {                      // where everything wants to be
   b.look = (S * 0.3 * Math.sin(clamp(t / 0.5, 0, 1) * Math.PI) + (d === S ? 0 : d * 0.16 * over)) * G.moves; b.tip = -b.roll * 0.35;      // his eyes go first
   return b;
 }
+// What an arm does in a move while it isn't on the ball: [when, forward, height, out to its own side]. The throwing arm whips through after the ball and comes back up as a guard; the other one loads, then reaches in
+function armWay(m, q) {
+  const air = m.way.find(L => !L[2]), a = air ? air[0] : 0.3, b = air ? air[1] : 0.7, mine = q === m.from, K = (...k) => k;
+  if (m.swing || m.burst || m.back) return null;
+  if (m.name === 'Hesitation' || m.name === 'Hang Hesi') return mine ? null : K([0, 14, 74, 42], [0.35, 34, 106, 30], [0.62, 30, 112, 34], [1, 16, 78, 46]);      // the shoulder fake: up like he's shooting
+  if (m.inward) return mine ? null : K([0, 6, 88, 50], [0.45, 38, 66, 12], [0.75, 8, 96, 52], [1, 18, 80, 46]);      // reaches in as if it's coming to him, then flies open
+  if (m.spin || m.half) return mine ? K([0, 20, 70, 34], [0.5, 26, 74, 10], [1, 10, 92, 48]) : K([0, 30, 88, 34], [0.35, 34, 84, 4], [0.7, 24, 60, 22], [1, 20, 70, 40]);
+  const behind = m.name === 'Behind the Back' || m.arc && m.arc[1][0] < -10, legs = m.name === 'Between the Legs' || !behind && m.arc && m.arc[1][0] < 10;
+  if (mine) return K([0, 20, 66, 46], [a, 26, 50, 38], behind ? [a + 0.2, -28, 52, -6] : legs ? [a + 0.18, 12, 46, 8] : [a + 0.2, 40, 50, -20], behind ? [b + 0.1, -18, 74, 40] : [b + 0.1, 30, 78, 8], [1, 20, 94, 46]);
+  return K([0, 16, 82, 50], [a * 0.8, 2, 98, 56], [(a + b) / 2, 30, 62, 30], [b, 32, 54, 30], [1, 26, 60, 34]);
+}
+function armAt(keys, t, q) {
+  let i = 1; while (i < keys.length - 1 && t > keys[i][0]) i++; const a = keys[i - 1], b = keys[i], u = ease((t - a[0]) / (b[0] - a[0] || 1)); return [a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u, q * (a[3] + (b[3] - a[3]) * u)];
+}
 function streetMoves(pose, dt, fresh) {          // fills in the pose; the bones are worked out from it afterwards
   const p = player, m = p.move && p.move.street ? p.move : null, size = tall(), speed = Math.hypot(p.vx, p.vz), quick = k => fresh ? 1 : 1 - Math.exp(-k * dt), want = streetBody(p, m), s = Math.sin(p.yaw), c = Math.cos(p.yaw);
   const toWorld = (f, r) => [p.x + (f * s - r * c) * size, p.z + (f * c + r * s) * size], toBody = (x, z) => { const dx = (x - p.x) / size, dz = (z - p.z) / size; return [dx * s + dz * c, dz * s - dx * c]; };
@@ -1290,12 +1304,13 @@ function streetMoves(pose, dt, fresh) {          // fills in the pose; the bones
   });
   // ---- hands: the one with the ball is on it, the next one is already waiting where it comes up
   const b = hero.ball; let has = 0, meet = null, near = 0, left = 1;
-  if (m) { const t = clamp(m.t, 0, 1); let i = 0; while (i < m.way.length - 1 && t >= m.way[i][1]) i++; const L = m.way[i]; has = L[2]; if (!has) { const N = m.way[i + 1], from = i ? m.way[i - 1][2] : m.from; meet = { q: N[2], at: L[3], w: ease((t - L[1]) * m.time / (m.swing ? 0.24 : 0.17) + 1), last: from, gone: clamp((t - L[0]) * m.time / 0.09, 0, 1) }; } }
+  if (m) { const t = clamp(m.t, 0, 1); let i = 0; while (i < m.way.length - 1 && t >= m.way[i][1]) i++; const L = m.way[i]; has = L[2]; if (!has) { const N = m.way[i + 1], from = i ? m.way[i - 1][2] : m.from; meet = { q: N[2], at: L[3], w: ease((t - L[1]) * m.time / (m.swing ? 0.24 : 0.13) + 1), last: from, gone: clamp((t - L[0]) * m.time / 0.09, 0, 1) }; } }
   const e = squareHand(), touch = (at, q) => [at[0] - 4, at[1] + 11.5, at[2] + q * 3], top = lowBall() + BALL_R; for (const q of [1, -1]) {
     let free = [want.off[0], want.off[1], q * want.off[2]], hold = 0, at = null; if (want.wing && want.wing[0] === q) free = V.mix(free, [-26, 108, q * 48], want.wing[1]);
+    if (m) { const way = armWay(m, q); if (way) free = V.mix(free, armAt(way, clamp(m.t + 0.05 / m.time, 0, 1), q), FEEL.arms.moves); }
     if (m) { if (has === q) { hold = 1; at = touch(b, q); } else if (meet) { if (meet.q === q && meet.w > 0) { hold = meet.w; at = touch(p.nudge ? [meet.at[0] + p.nudge[0], meet.at[1], meet.at[2] + p.nudge[1]] : meet.at, q); } else if (meet.last === q && meet.gone < 1) { hold = 1 - ease(meet.gone); at = touch([b[0], Math.max(b[1], 34), b[2]], q); } } }
     else if (q === e && still) { hold = 1; at = touch([b[0], Math.max(b[1], top - 8), b[2]], q); }
-    const go = at ? V.mix(free, at, hold) : free, gap = feel.hand[q] ? Math.hypot(...V.sub(go, feel.hand[q])) : 0, hand = feel.hand[q] = !feel.hand[q] || fresh || !gap ? go : V.mix(feel.hand[q], go, hold > 0.97 ? quick(80) : Math.min(quick(20), 1050 * dt / gap));      // no arm moves faster than a real one
+    const go = at ? V.mix(free, at, hold) : free, gap = feel.hand[q] ? Math.hypot(...V.sub(go, feel.hand[q])) : 0, hand = feel.hand[q] = !feel.hand[q] || fresh || !gap ? go : V.mix(feel.hand[q], go, hold > 0.97 ? quick(80) : Math.min(quick(m ? 34 : 20), (m ? 1050 * FEEL.arms.speed : 1050) * dt / gap));      // no arm moves faster than a real one
     if (run < 0.02 || m) pose.hands[q] = V.mix(hand, pose.hands[q], run); else { pose.hands[q] = V.mix(hand, pose.hands[q], run); feel.hand[q] = pose.hands[q]; }
     if (hold > 0.6 && run < 0.5) { pose.palm = q; pose.fingers = V.unit([0.78, -0.55, 0]); pose.fist[q] = 0.1; } else if (still > 0.5) pose.fist[q] = 0.22;
     const el = [-0.75, -0.1, q * 0.75]; feel.elbow[q] = !feel.elbow[q] || fresh ? el : V.mix(feel.elbow[q], el, quick(12)); pose.elbows[q] = V.mix(feel.elbow[q], pose.elbows[q], run);
