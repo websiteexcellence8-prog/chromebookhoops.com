@@ -1,6 +1,12 @@
 // CHROMEBOOK HOOPS: HOW HE FEELS
 // Change a number, save, and refresh the game. Seconds, centimeters, meters and degrees.
 window.FEEL = {
+  body: {                // how loose he is. 0 = stiff, 1 = normal, 1.5 = extra
+    stand: 1,            // shoulders, head and free arm while he dribbles in place
+    steps: 1,            // little steps in place
+    moves: 1,            // how hard he sells a crossover with his shoulders and head
+    run: 1,              // lean, shoulders and arms while running
+  },
   run: {                 // you and the AI both use these, so it stays fair
     jog: 1.5,            // arrows only. Bigger = faster
     sprint: 2.3,         // with Shift, or a double tap
@@ -11,8 +17,8 @@ window.FEEL = {
     drop: 11,            // cm his hips sink. Bigger = lower
     feet: 1.6,           // how far apart his feet are, in shoulder widths
     lean: 24,            // degrees his chest leans forward
-    bounce: 4,           // cm he bobs with each dribble
-    sway: 5,             // cm his weight shifts side to side
+    bounce: 8,           // cm he bobs with each dribble
+    sway: 11,            // cm his weight shifts side to side
     dribbleHigh: 67,     // cm the ball comes up from the floor
     dribbleFast: 1.35,   // 1 = the old speed
   },
