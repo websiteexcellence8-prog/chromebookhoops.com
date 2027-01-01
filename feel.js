@@ -1,6 +1,12 @@
 // CHROMEBOOK HOOPS: HOW HE FEELS
 // Change a number, save, and refresh the game. Seconds, centimeters, meters and degrees.
 window.FEEL = {
+  run: {                 // you and the AI both use these, so it stays fair
+    jog: 1.5,            // arrows only. Bigger = faster
+    sprint: 2.3,         // with Shift, or a double tap
+    start: 1.35,         // how hard he takes off, stops and turns
+    feet: 1.3,           // how fast his legs turn over
+  },
   stance: {              // standing with the ball
     drop: 11,            // cm his hips sink. Bigger = lower
     feet: 1.6,           // how far apart his feet are, in shoulder widths
