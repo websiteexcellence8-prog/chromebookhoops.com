@@ -72,7 +72,12 @@ window.FEEL = {
   },
   bigs: { slower: 1.15, burst: 0.8 },      // "Burly" players: moves take 15% longer, bursts go 80% as far
   shot: {
-    release: 0.30,       // seconds from the button to the green spot, out of a move or burst
+    windUp: 0.40,        // how much of the shot is spent loading up before he leaves the floor
+    slower: 1.15,        // standing jump shots: 1 = the old speed, bigger = slower and smoother
+    dip: 17,             // how far his hips sink in the wind up
+    down: 0.95,          // time coming down compared with going up
+    soft: 17,            // how much his knees give when he lands
+    release: 0.38,       // seconds from the button to the green spot, out of a move or burst
     window: 0.35,        // how many seconds after a move the quick shot still counts
     green: 1.7,          // the quick meter is fast, so its green spot is this much bigger
     drift: 0.22,         // how much sideways speed he keeps in the air
