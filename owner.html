@@ -867,7 +867,8 @@ const meterValue = () => Math.min(1, player.charge);
 const hoopSide = () => player.x < HOOP_X ? 1 : -1;
 
 const shotLane = m => 3 + 12 * ease(m / 0.42);      // the ball rises in line with his shooting shoulder, not over his nose
-function shotPose(m) {
+function shotPose(m0) {
+  const m = m0 >= PERFECT ? m0 : PERFECT * (1 - (1 - m0 / PERFECT) ** 1.55);      // the ball comes up with his legs, then the last push is smooth and long
   const keys = jumper().pose, n = keys.length - 1, slope = (i, k) => (keys[i + 1][k] - keys[i][k]) / (keys[i + 1][0] - keys[i][0]), lean = (i, k) => { if (!i || i === n) return 0; const a = slope(i - 1, k), b = slope(i, k); return a * b <= 0 ? 0 : 2 * a * b / (a + b); };      // never overshoots
   let i = 0; while (i < n - 1 && m > keys[i + 1][0]) i++; const gap = keys[i + 1][0] - keys[i][0], u = clamp((m - keys[i][0]) / gap, 0, 1);
   const mix = k => (2 * u ** 3 - 3 * u * u + 1) * keys[i][k] + (u ** 3 - 2 * u * u + u) * gap * lean(i, k) + (3 * u * u - 2 * u ** 3) * keys[i + 1][k] + (u ** 3 - u * u) * gap * lean(i + 1, k);
@@ -1325,14 +1326,14 @@ function jumpHeight(t, rise, top) {              // eases off the floor, hangs a
   return Math.max(0, top * (1 - ((t - rise) / (rise * FEEL.shot.down)) ** 2)) || -1;
 }
 function shotBody(pose) {                        // the whole jump shot: load the legs, push through the toes, hang, land on soft knees
-  const p = player, S = FEEL.shot, feet = (lift, toe, apart, knee) => { for (const q of [1, -1]) { const f = pose.feet[q]; f.p = [p.shotJump ? jumper().kick * 0.6 + q : q * 2.5, lift, q * apart * girth()]; f.pitch = toe; f.turn = q * 0.08; f.knee = [1, 0.1, q * knee]; } };
+  const p = player, S = FEEL.shot, feet = (lift, toe, apart, knee, ahead = 5, drop = 0) => { for (const q of [1, -1]) { const f = pose.feet[q]; f.p = [(p.shotJump ? jumper().kick * 0.6 : 0) + q * ahead, lift + (q < 0 ? drop : 0), q * apart * girth()]; f.pitch = toe + (q < 0 ? drop * 0.03 : 0); f.turn = q * 0.06 - 0.12; f.knee = [1, 0.1, q * knee]; } };
   if (p.charging && !p.shotJump) {
     const u = clamp(p.charge / (PERFECT * S.windUp), 0, 1), down = ease(u / 0.55), up = ((x) => x * x * (1.55 - 0.55 * x))(clamp((u - 0.5) / 0.5, 0, 1)), load = down * (1 - up);
-    pose.hip = [-5 * load, BODY.hip + 7 * up - S.dip * load, 0]; pose.lean = 0.3 * load; pose.nod = 0.08 * load - 0.08 * up; feet(2 * up, 0.5 * up, 9.5, 0.1); return;
+    pose.hip = [-5 * load, BODY.hip + 7 * up - S.dip * load, 0]; pose.lean = 0.3 * load; pose.twist = -0.1 * down; pose.yaw = -0.08 * down; pose.nod = 0.08 * load - 0.08 * up; feet(2 * up, 0.5 * up, 9.5, 0.1); return;
   }
   if (p.shotJump) {
     const u = p.air / p.rise, go = clamp(u, 0, 1), fall = clamp((u - 1) / S.down, 0, 1), tuck = Math.sin(go * Math.PI / 2) * (1 - fall), long = ease(u / 0.9) * (1 - fall);      // legs stretch out long and straight, and reach for the floor
-    pose.hip = [-1.5 * tuck, BODY.hip + 7 + long - 8 * fall, 0]; pose.lean = -0.05 * tuck + 0.06 * fall * fall; pose.nod = -0.08 * (1 - fall); feet(2 * (1 - fall) - 3 * long, 0.5 + 0.1 * tuck - 0.6 * ease(fall), 9.5, 0.1); return;
+    pose.hip = [-1.5 * tuck, BODY.hip + 7 + long - 8 * fall, 0]; pose.lean = -0.05 * tuck + 0.06 * fall * fall; pose.nod = -0.08 * (1 - fall); pose.twist = -0.1 + 0.16 * ease((u - 0.6) / 0.5) * (1 - fall); pose.yaw = -0.08 * (1 - fall); feet(2 * (1 - fall) - 3 * long, 0.5 + 0.1 * tuck - 0.6 * ease(fall), 9.5 - 2.5 * tuck, 0.1, 5 - 2 * tuck, 3 * tuck); return;
   }
   if (p.land > 0) {
     if (p.emote > 0) { const t = LAND_TIME - p.land; pose.hip[1] -= 1 - ease(t / 0.2) + S.soft * (t < 0.1 ? 1 - (1 - t / 0.1) ** 2 : 1 - ease((t - 0.1) / (LAND_TIME - 0.1))); return; }      // into a celebration: just the knees
@@ -2909,11 +2910,11 @@ function pose3() {
     if (d.swap && u < d.swap && u > 0.3) { const e = -(d.side || 1); pose.hands[e] = V.mix(pose.hands[e], V.add(b, [0, 6, 14 * e]), clamp((u - 0.3) / 0.16, 0, 1)); }
   } else if (p.charging) {
     const b = inHand;
-    pose.hands[1] = V.add(b, [-7, -12, 2]); pose.elbows[1] = [0.8, -0.75, 0.04];      // elbow tucked in under the ball
+    pose.tuck = ease(p.charge / 0.12); pose.hands[1] = V.add(b, [-7, -12, 2]); pose.elbows[1] = [0.8, -0.75, 0.04];      // elbow tucked in under the ball
     pose.hands[-1] = V.add(b, [-1, -4, -14]); pose.elbows[-1] = [0.6, -0.8, -0.3];
     pose.fist = { 1: 0.05, '-1': 0.05 };
   } else if (p.armsUp > 0 && p.result) {          // follow-through
-    const gone = ease((0.8 - p.result.life) / 0.45); pose.hands[1] = [15 + 3 * gone, 183 - 3 * gone, 17]; pose.elbows[1] = [0.8, -0.6, 0.04]; pose.snap = 1;      // long arm, wrist over, straight at the hoop
+    pose.tuck = 1; const gone = ease((0.8 - p.result.life) / 0.45); pose.hands[1] = [15 + 3 * gone, 183 - 3 * gone, 17]; pose.elbows[1] = [0.8, -0.6, 0.04]; pose.snap = 1;      // long arm, wrist over, straight at the hoop
     pose.hands[-1] = V.mix([15, 176, -3], [23, 106, -21], gone); pose.elbows[-1] = [0.5, -0.8, -0.35]; pose.fist = { 1: 0.25, '-1': 0.05 };
   } else if (p.armsUp > 0 || (air && ball.held)) {
     const b = ball.held ? inHand : [24, 168, 0];
@@ -4218,7 +4219,7 @@ function heroPose(pose) {                        // the game's pose, put on his 
   for (const side of [1, -1]) {
     const S = side > 0 ? 'Right' : 'Left', collar = V.add(chest, turned(T.Spine2, step('Spine2', S + 'Shoulder'))), out0 = step(S + 'Shoulder', S + 'Arm'), out = turned(T.Spine2, out0), up0 = step(S + 'Arm', S + 'ForeArm'), fore0 = step(S + 'ForeArm', S + 'Hand'), a = Math.hypot(...up0), b = Math.hypot(...fore0);
     const dir0 = V.unit(step(S + 'Hand', S + 'HandMiddle1')), curlTo = V.unit(step(S + 'HandMiddle1', S + 'HandMiddle3')), wide0 = V.sub(step(S + 'Hand', S + 'HandIndex1'), step(S + 'Hand', S + 'HandPinky1')); const palm0 = palmOf(hero.rest, at, S)[1];      // which way his palm faces in the file
-    let hand = pose.hands[side], hint = pose.elbows[side], joint = V.add(collar, out);
+    let hand = pose.hands[side], hint = pose.elbows[side], joint = V.add(collar, out); if (pose.tuck) { const w = V.sub(hand, joint), d = Math.hypot(w[0], w[1]) || 1; hint = V.mix(hint, V.unit([w[1] / d, -w[0] / d, side > 0 ? 0.1 : -0.3]), pose.tuck); }
     if (pose.windArm !== undefined) {
       const c = Math.cos(pose.windArm), d = -Math.sin(pose.windArm), k = (a + b) / 56;
       if (side === 1) { hand = V.add(joint, [c * 55 * k, d * 55 * k, 6]); hint = [d, -c, 0.2]; } else hand = V.add(joint, [pose.reachArm[0] * k, pose.reachArm[1] * k, 5]);
@@ -5579,6 +5580,10 @@ function drawFeedback() {
   if (feedback.life <= 0 || cfg.fbspot === 'Off' || mode === 'tutorial') return;
   let x = cfg.fbx / 100 * W, y = cfg.fby / 100 * H; const k = fbSize();
   if (cfg.fbspot === 'Over my head') { const q = project(player.x, player.y - 236 * tall(), player.z); x = q.x; y = q.y; }
+  else if (cfg.fbspot !== 'Custom' && is3()) {      // never on top of him while he holds his follow-through
+    const top = project(player.x, player.y - 215 * tall(), player.z), feet = project(player.x, player.y, player.z), need = 106 * k + 62;
+    if (Math.abs(x - feet.x) < need && y + 34 * k > top.y && y - 34 * k < feet.y) x = feet.x + need + 106 * k < W ? feet.x + need : feet.x - need;
+  }
   paintFeedback(clamp(x, 106 * k, W - 106 * k), clamp(y, 34 * k, H - 34 * k), k, feedback);
 }
 function placeFeedback(x, y) { cfg.fbx = String(clamp(Math.round(x), 0, 100)); cfg.fby = String(clamp(Math.round(y), 0, 100)); cfg.fbspot = 'Custom'; change('hat', 0); }
