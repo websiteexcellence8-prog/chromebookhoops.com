@@ -19,7 +19,7 @@
 </head>
 <body>
 <canvas id="game" width="960" height="540" aria-label="Basketball game. Arrow keys move, Space jumps, S shoots, A steps back, D does a dribble move, C changes the camera."></canvas>
-<script src="feel.js?v=9"></script>
+<script src="feel.js?v=10"></script>
 <script src="three.js?v=188"></script>
 <script src="mixamo.js?v=1"></script>
 <script>/* 3D scan of the player model: head, hands, shoes and skin */
@@ -867,13 +867,9 @@ const meterValue = () => Math.min(1, player.charge);
 const hoopSide = () => player.x < HOOP_X ? 1 : -1;
 
 function shotPose(m) {
-  const SHOT_POSE = jumper().pose;
-  let i = 1;
-  while (i < SHOT_POSE.length - 1 && m > SHOT_POSE[i][0]) i++;
-  const a = SHOT_POSE[i - 1], b = SHOT_POSE[i];
-  let t = Math.max(0, Math.min(1, (m - a[0]) / (b[0] - a[0])));
-  t = t * t * (3 - 2 * t);
-  const mix = k => a[k] + (b[k] - a[k]) * t;
+  const keys = jumper().pose, n = keys.length - 1, slope = (i, k) => (keys[i + 1][k] - keys[i][k]) / (keys[i + 1][0] - keys[i][0]), lean = (i, k) => { if (!i || i === n) return 0; const a = slope(i - 1, k), b = slope(i, k); return a * b <= 0 ? 0 : 2 * a * b / (a + b); };      // never overshoots
+  let i = 0; while (i < n - 1 && m > keys[i + 1][0]) i++; const gap = keys[i + 1][0] - keys[i][0], u = clamp((m - keys[i][0]) / gap, 0, 1);
+  const mix = k => (2 * u ** 3 - 3 * u * u + 1) * keys[i][k] + (u ** 3 - 2 * u * u + u) * gap * lean(i, k) + (3 * u * u - 2 * u ** 3) * keys[i + 1][k] + (u ** 3 - u * u) * gap * lean(i + 1, k);
   return { forward: mix(1), height: mix(2), bend: mix(3) };
 }
 function faceHoop() { const d = toHoop(); player.face = hoopSide(); player.aim = heading(d.x, d.z); }
@@ -886,19 +882,21 @@ function startShot() {
   p0.quick = street() && !quiet && (p0.move || p0.sinceMove < FEEL.shot.window) ? 1 : 0; p0.wantShot = null; p0.autoShoot = false; p0.kneel = 0;
   if (p0.quick) { const keep = clamp(FEEL.shot.drift * Math.hypot(p0.vx, p0.vz), 0, 95) / (Math.hypot(p0.vx, p0.vz) || 1); p0.vx *= keep; p0.vz *= keep; p0.drift = [p0.vx, p0.vz]; }
   player.move = null; player.queue = [];
-  player.charging = true; player.charge = 0; player.shotJump = false;
+  player.charging = true; player.charge = 0; player.shotJump = false; player.letAt = null; player.land = 0;
   player.result = null; faceHoop();
 }
 // How far (px) the shot lands off-target per unit of meter error; grows with distance.
 const missScale = () => 130 + toHoop().far * 0.2;
 
+const shownMeter = () => player.letAt ?? meterValue();      // where the meter stopped when you let go
 function shoot() {
-  let error = meterValue() - PERFECT;
+  const p1 = player; if (p1.charging && p1.charge < PERFECT - 0.004) { p1.letAt ??= meterValue(); return; }      // let go early: your timing is locked in, but the ball leaves his hand at the top of the jump
+  const value = shownMeter(); p1.letAt = null; let error = value - PERFECT;
   const green = error >= -greenZone()[0] && error <= greenZone()[1];
   if (green) { popBadge(shotBadge()); grindUp(player.sinceMove < 1 ? 'Shifty Shooter' : isThree() && toHoop().far > COURT.arc + 70 ? 'Limitless Range' : 'Set Shot Specialist'); }
   player.result = {
     text: green ? 'GREEN!' : ((error < 0 ? -error - greenZone()[0] : error - greenZone()[1]) > 0.12 ? 'Very ' : 'Slightly ') + (error < 0 ? 'Early' : 'Late'),
-    color: green ? '#3ddc74' : '#ffb03a', value: meterValue(), life: 0.8,
+    color: green ? '#3ddc74' : '#ffb03a', value, life: 0.8,
   };
   if (green) error = Math.max(-0.02, Math.min(0.02, error));   // green always drops
   else if (error > 0.03) error = 0.03 + (error - 0.03) * 3.4;   // too much power sails long
@@ -1239,7 +1237,7 @@ function tripHim(m, odds = FEEL.defense.stumble) {                            //
   if (!foe.on || who !== 1) return; const o = foe.player, run = Math.hypot(o.vx, o.vz), against = (o.vx * m.x + o.vz * m.z) / (run || 1);
   if (apart() < 150 && o.y >= FLOOR && run > FEEL.defense.stumbleSpeed * 79 && against < -0.4 && Math.random() < odds) { o.stun = FEEL.defense.stumbleTime; o.trip = Math.sign(o.vx * m.z - o.vz * m.x) || 1; shout('ANKLES!', '#ffd24a'); }
 }
-const quickShot = () => player.quick ? FEEL.shot.release / PERFECT : jumper().time;      // seconds to fill the meter
+const quickShot = () => player.quick ? FEEL.shot.release / PERFECT : jumper().time * FEEL.shot.slower;      // seconds to fill the meter
 function letGo() { const p = player; if (p.charging) shoot(); else if (p.wantShot) p.wantShot = 'tap'; }
 // ---- His body while he has the ball. Feet stay where they're planted on the floor and only move by taking a step
 const feel = { feet: null, out: null, mode: '', off: null, since: 9, run: 0, at: -9, body: null, hand: {}, elbow: {} };
@@ -1320,9 +1318,26 @@ function streetMoves(pose, dt, fresh) {          // fills in the pose; the bones
     const el = [-0.75, -0.1, q * 0.75]; feel.elbow[q] = !feel.elbow[q] || fresh ? el : V.mix(feel.elbow[q], el, quick(12)); pose.elbows[q] = V.mix(feel.elbow[q], pose.elbows[q], run);
   }
 }
-function shotBody(pose, dt) {                    // up out of the crouch: feet together, straight up
-  const p = player, up = clamp(p.charge / PERFECT, 0, 1); if (!p.charging) return;
-  if (p.quick) { pose.hip[1] = BODY.hip - 20 * (1 - ease(up * 1.5)); pose.lean = 0.3 * (1 - ease(up * 1.4)); pose.nod = 0; }
+const LAND_TIME = 0.42;
+function jumpHeight(t, rise, top) {              // eases off the floor, hangs at the top, comes down with his weight
+  if (t <= rise) { const a = 0.05, u = t / rise, s = (u < a ? u * u / (2 * a) : u - a / 2) / (1 - a / 2); return top * (1 - (1 - s) ** 2); }
+  return Math.max(0, top * (1 - ((t - rise) / (rise * FEEL.shot.down)) ** 2)) || -1;
+}
+function shotBody(pose) {                        // the whole jump shot: load the legs, push through the toes, hang, land on soft knees
+  const p = player, S = FEEL.shot, feet = (lift, toe, apart, knee) => { for (const q of [1, -1]) { const f = pose.feet[q]; f.p = [p.shotJump ? jumper().kick * 0.6 + q : q * 2.5, lift, q * apart * girth()]; f.pitch = toe; f.turn = q * 0.08; f.knee = [1, 0.1, q * knee]; } };
+  if (p.charging && !p.shotJump) {
+    const u = clamp(p.charge / (PERFECT * S.windUp), 0, 1), down = ease(u / 0.55), up = ((x) => x * x * (1.55 - 0.55 * x))(clamp((u - 0.5) / 0.5, 0, 1)), load = down * (1 - up);
+    pose.hip = [-5 * load, BODY.hip + 5 * up - S.dip * load, 0]; pose.lean = 0.3 * load; pose.nod = 0.08 * load - 0.08 * up; feet(3.5 * up, 0.5 * up, 9.5, 0.22); return;
+  }
+  if (p.shotJump) {
+    const u = p.air / p.rise, go = clamp(u, 0, 1), fall = clamp((u - 1) / S.down, 0, 1), tuck = Math.sin(go * Math.PI / 2) * (1 - fall);      // long off the floor, knees soft at the top, feet reaching for the floor
+    pose.hip = [-1.5 * tuck, BODY.hip + 5 + tuck - 6 * fall, 0]; pose.lean = -0.05 * tuck + 0.06 * fall * fall; pose.nod = -0.08 * (1 - fall); feet(3.5 * (1 - fall) + 3 * tuck, 0.5 + 0.15 * tuck - 0.5 * ease(fall), 9.5, 0.2); return;
+  }
+  if (p.land > 0) {
+    if (p.emote > 0) { const t = LAND_TIME - p.land; pose.hip[1] -= 1 - ease(t / 0.2) + S.soft * (t < 0.1 ? 1 - (1 - t / 0.1) ** 2 : 1 - ease((t - 0.1) / (LAND_TIME - 0.1))); return; }      // into a celebration: just the knees
+    const t = LAND_TIME - p.land, give = t < 0.1 ? 1 - (1 - t / 0.1) ** 2 : 1 - ease((t - 0.1) / (LAND_TIME - 0.1)), still = 1 - clamp(Math.hypot(p.vx, p.vz) / 120, 0, 1), k = give * still;
+    pose.hip = [pose.hip[0] - 3 * k, pose.hip[1] - S.soft * k - (1 - ease(t / 0.2)) * still, pose.hip[2]]; pose.lean += 0.16 * k; if (still > 0.5) feet(0, 0, 9.5, 0.24);
+  }
 }
 function kneelBody(pose) {                       // down on one knee, fist up
   const p = player, age = FEEL.shot.kneelTime - p.kneel, k = ease(age / 0.25) * ease(p.kneel / 0.25), pump = Math.max(0, Math.sin((age - 0.35) * 9)) * k; pose.hip = [-2, BODY.hip - 42 * k, 0]; pose.lean = 0.12 * k; pose.nod = -0.06 * k;
@@ -1332,11 +1347,11 @@ function kneelBody(pose) {                       // down on one knee, fist up
 function meltPose(pose, dt, fresh, mode) {       // when he goes from one kind of motion to another, the old pose fades out instead of snapping
   const pack = () => ({ hip: pose.hip, n: [pose.lean, pose.roll || 0, pose.twist || 0, pose.nod ?? pose.lean, pose.yaw || 0, pose.tilt || 0], f1: pose.feet[1].p, f2: pose.feet[-1].p, h1: pose.hands[1], h2: pose.hands[-1], e1: pose.elbows[1], e2: pose.elbows[-1], k1: pose.feet[1].knee || [1, 0.1, 0.16], k2: pose.feet[-1].knee || [1, 0.1, -0.16], t: [pose.feet[1].turn || 0, pose.feet[-1].turn || 0, pose.feet[1].pitch || 0, pose.feet[-1].pitch || 0] });
   if (fresh || !feel.out) { feel.mode = mode; feel.off = null; feel.out = pack(); return; }
-  const now2 = pack(); if (mode !== feel.mode) { feel.mode = mode; feel.off = {}; for (const k in now2) feel.off[k] = V.sub ? feel.out[k].map((v, i) => v - now2[k][i]) : null; feel.since = 0; feel.long = mode === 'shot' ? 0.14 : 0.18; }
+  const now2 = pack(); const was = feel.mode; if (mode !== feel.mode) { feel.mode = mode; feel.off = {}; for (const k in now2) feel.off[k] = V.sub ? feel.out[k].map((v, i) => v - now2[k][i]) : null; feel.since = 0; feel.long = mode === 'shot' ? 0.16 : mode === 'arms' ? 0.2 : was === 'arms' ? 0.34 : 0.18; }
   if (feel.off) {
     feel.since += dt; const k = 1 - ease(feel.since / feel.long); if (k <= 0) feel.off = null; else for (const q in now2) now2[q] = now2[q].map((v, i) => v + feel.off[q][i] * k);
     pose.hip = now2.hip; [pose.lean, pose.roll, pose.twist, pose.nod, pose.yaw, pose.tilt] = now2.n; pose.hands[1] = now2.h1; pose.hands[-1] = now2.h2; pose.elbows[1] = now2.e1; pose.elbows[-1] = now2.e2;
-    [[1, 'f1', 'k1', 0], [-1, 'f2', 'k2', 1]].forEach(([q, f, n, i]) => { const hop = mode === 'shot' && player.y >= FLOOR ? Math.sin(clamp(feel.since / feel.long, 0, 1) * Math.PI) * 5 : 0; pose.feet[q] = { p: [now2[f][0], Math.max(0, now2[f][1]) + hop, now2[f][2]], knee: now2[n], turn: now2.t[i], pitch: now2.t[2 + i] }; });
+    [[1, 'f1', 'k1', 0], [-1, 'f2', 'k2', 1]].forEach(([q, f, n, i]) => { const hop = mode === 'shot' && player.y >= FLOOR ? Math.sin(clamp(feel.since / feel.long, 0, 1) * Math.PI) * 5 : 0; pose.feet[q] = { p: [now2[f][0], Math.max(player.y < FLOOR ? -12 : 0, now2[f][1]) + hop, now2[f][2]], knee: now2[n], turn: now2.t[i], pitch: now2.t[2 + i] }; });
   }
   feel.out = pack();
 }
@@ -1919,7 +1934,7 @@ function buildFloor() {
   if (style) {
     const c = style.color, heat = aura.heat, beat = 0.5 + 0.5 * Math.sin(t * (2.2 + heat * 7)), level = RANKS.indexOf(style);
     // the ring closes in with your shot meter and turns green when it's time to let go
-    const v = p.charging ? meterValue() : 0, ready = p.charging && v >= PERFECT - greenZone()[0] && v <= PERFECT + greenZone()[1], main = ready ? '#3ddc74' : c, size = ((logoOn() ? 90 : 46) + heat * 12 + beat * 2) * k * (p.charging ? 1.25 - 0.4 * Math.min(1, v / PERFECT) : 1);
+    const v = p.charging ? shownMeter() : 0, ready = p.charging && v >= PERFECT - greenZone()[0] && v <= PERFECT + greenZone()[1], main = ready ? '#3ddc74' : c, size = ((logoOn() ? 90 : 46) + heat * 12 + beat * 2) * k * (p.charging ? 1.25 - 0.4 * Math.min(1, v / PERFECT) : 1);
     if (!logoOn()) disc(size * 1.15, main, (0.28 + heat * 0.35) * near); ring(size, 5, main, (0.8 + heat * 0.2) * near);
     if (level >= 2) for (const e of [0, 1, 2]) ring(size + 9, 3, main, 0.7 * near, 1.3, p.x, p.z, -aura.spin * 0.12 + e / 3, -aura.spin * 0.12 + e / 3 + 0.2);
     if (level === 2) spikes(5, size * 0.2, size * 0.75, 0.3, main, 0.6 * near, aura.spin * 0.5);                            // star
@@ -2305,17 +2320,17 @@ function step(dt) {
   if (is3()) moveCamera(dt);
 
   if (keys.Space && !showing()) jump();
-  if (p.charging && !p.shotJump && p.charge > 0.18 && p.y >= FLOOR) {
-    p.shotJump = true; p.vy = -jumper().hop;       // jump peaks right at the release point
-  }
-  p.vy += (p.shotJump ? jumper().hop / (quickShot() * (PERFECT - 0.18)) : PLAYER_GRAVITY) * dt;
-  p.y += p.vy * dt;
-  if (p.y >= FLOOR) { p.y = FLOOR; p.vy = 0; p.shotJump = false; }
+  const wind = PERFECT * FEEL.shot.windUp;
+  if (p.charging && !p.shotJump && p.charge >= wind && p.y >= FLOOR) { p.shotJump = true; p.air = 0; p.rise = quickShot() * (PERFECT - wind); p.top = jumper().hop * (p.quick ? 0.47 : jumper().time) * (PERFECT - 0.18) / 2; }
+  if (p.shotJump) { p.air += dt; const was = p.y; p.y = FLOOR - jumpHeight(p.air, p.rise, p.top); p.vy = (p.y - was) / dt; }      // the top of the jump is right at the release point
+  else { p.vy += PLAYER_GRAVITY * dt; p.y += p.vy * dt; }
+  p.land = Math.max(0, (p.land || 0) - dt);
+  if (p.y >= FLOOR) { if (p.shotJump) p.land = LAND_TIME; p.y = FLOOR; p.vy = 0; p.shotJump = false; }
 
   p.armsUp = Math.max(p.y < FLOOR && p.result && !p.emoteNext && !p.emote ? 0.12 : 0, p.armsUp - dt);
   if (p.result && (p.result.life -= dt) <= 0) p.result = null;
   if (p.charging) {
-    p.charge += dt / quickShot(); if (p.autoShoot && p.charge > 0.5) { p.autoShoot = false; return shoot(), settle(dt); }
+    p.charge += dt / quickShot(); if (p.autoShoot && p.charge > 0.5) { p.autoShoot = false; shoot(); } if (p.letAt != null && p.charge >= PERFECT - 0.004) return shoot(), settle(dt);
     if (canDunk()) startDunk();
     else if (p.charge >= 1) shoot();      // held too long: it goes up late
   }
@@ -4263,8 +4278,8 @@ function buildHero() {                           // instead of buildBody, for yo
   if (pose.prop && pose.prop.ball !== 'finger') hero.ball = pose.prop.ball;
   { const now = performance.now() / 1000, dt = clamp(now - feel.at, 0, 0.05), fresh = now - feel.at > 0.4 || now < feel.at; feel.at = now; const p = player, w = p.flow; p.flow = null; heroMoves(pose); p.flow = w;
     const mode = pose.prop ? 'act' : p.dunk ? 'dunk' : p.emote > 0 ? 'emote' : p.charging ? 'shot' : p.y < FLOOR ? p.armsUp > 0 ? 'shot' : 'air' : p.armsUp > 0 ? 'arms' : p.kneel > 0 ? 'kneel' : ball.held ? 'ball' : guarding() ? 'guard' : 'free';
-    if (mode === 'ball' && !p.step) streetMoves(pose, dt, fresh || feel.mode !== 'ball' && !feel.body); else { feel.feet = null; feel.body = null; feel.hand = {}; feel.run = 0; } if (mode === 'shot') shotBody(pose, dt); if (mode === 'kneel') kneelBody(pose);
-    stepMix(dt, mode); if (mode !== 'act') meltPose(pose, dt, fresh, mode + (mode === 'ball' && p.step ? 'step' : '')); else feel.mode = 'act'; }
+    if (mode === 'ball' && !p.step) streetMoves(pose, dt, fresh || feel.mode !== 'ball' && !feel.body); else { feel.feet = null; feel.body = null; feel.hand = {}; feel.run = 0; } if (p.charging || p.shotJump && !(p.emote > 0) && !p.dunk || p.land > 0 && (mode === 'arms' || mode === 'free' || mode === 'emote' && landing !== 'windmill')) shotBody(pose); if (mode === 'kneel') kneelBody(pose);
+    stepMix(dt, mode); if (mode !== 'act') meltPose(pose, dt, fresh, mode === 'shot' && !p.charging ? 'arms' : mode + (mode === 'ball' && p.step ? 'step' : '')); else feel.mode = 'act'; }
   heroPose(pose);
   const keep = detail; hero.pose = pose; if (mixBody()) mesh.n = mesh.i = 0; else { fitted = true; try { buildBody(); } finally { fitted = false; detail = keep; } }
   if (pose.prop) buildProp(pose.prop, V.add(hero.tip, [0, BALL_R / size, 0]));
@@ -5653,7 +5668,7 @@ function drawMeter() {
   if (!p.charging && !result) return;
   if (goat && result && atHead()) return;        // on a green the effect takes the meter's place
   const h = 62, spot = project(p.x, p.y - 208 * tall(), p.z), bottom = Math.max(h + 12, spot.y), x = clamp(spot.x, 80, W - 80);
-  const value = p.charging ? meterValue() : result.value;
+  const value = p.charging ? shownMeter() : result.value;
   ctx.save();
   if (!p.charging) ctx.globalAlpha = Math.min(1, result.life * 3);
   paintMeter(cfg.meter, x, bottom, h, value, greenZone(), p.charging, p.charging ? '#ffffff' : result.color);
